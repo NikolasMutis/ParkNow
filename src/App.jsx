@@ -69,7 +69,6 @@ function App() {
         <PublicMapSection
           dataState={dataState}
           parkingLots={filteredParkingLots}
-          allParkingLots={parkingLots}
           selectedParkingLot={selectedParkingLot}
           query={query}
           statusFilter={statusFilter}

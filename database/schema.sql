@@ -23,8 +23,6 @@ create table public.parking_lots (
   phone text not null,
   schedule text not null,
   rates text not null,
-  latitude numeric(9, 6) not null,
-  longitude numeric(9, 6) not null,
   total_spaces integer not null check (total_spaces > 0),
   available_spaces integer not null check (available_spaces >= 0),
   is_active boolean not null default true,
@@ -52,8 +50,6 @@ select
   phone,
   schedule,
   rates,
-  latitude,
-  longitude,
   total_spaces,
   available_spaces,
   image_url,
@@ -172,6 +168,5 @@ with check (
 );
 
 create index parking_lots_owner_id_idx on public.parking_lots(owner_id);
-create index parking_lots_location_idx on public.parking_lots(latitude, longitude);
 create index parking_lots_approval_active_idx on public.parking_lots(approval_status, is_active);
 create index availability_history_parking_lot_created_idx on public.availability_history(parking_lot_id, created_at desc);

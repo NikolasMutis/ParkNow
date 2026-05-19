@@ -5,14 +5,12 @@ import ParkingCard from './ParkingCard.jsx';
 const statusOptions = [
   { value: 'todos', label: 'Todos' },
   { value: 'disponible', label: 'Disponible' },
-  { value: 'parcial', label: 'Parcial' },
   { value: 'lleno', label: 'Lleno' },
 ];
 
 function PublicMapSection({
   dataState,
   parkingLots,
-  allParkingLots,
   selectedParkingLot,
   query,
   statusFilter,
@@ -77,7 +75,6 @@ function PublicMapSection({
         </aside>
 
         <MapView
-          parkingLots={allParkingLots}
           visibleParkingLots={parkingLots}
           selectedParkingLot={selectedParkingLot}
           onSelectParkingLot={onSelectParkingLot}

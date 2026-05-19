@@ -20,7 +20,7 @@ Desarrollar una plataforma web llamada ParkNow para visualizar y registrar dispo
 - M01 Autenticacion: registro de administradores, inicio de sesion, recuperacion de contrasena y cierre seguro.
 - M02 Pagina principal: mapa publico, busqueda, informacion de parqueaderos y accesos principales.
 - M03 Gestion de parqueaderos: registro, edicion, desactivacion, tarifas, horarios y actualizacion de cupos.
-- M04 Mapa y disponibilidad: ubicacion geografica, indicadores por color y detalle al seleccionar un parqueadero.
+- M04 Disponibilidad: indicadores por color y detalle visual de puestos libres u ocupados al seleccionar un parqueadero.
 
 ## Actores y roles
 

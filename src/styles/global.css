@@ -16,7 +16,6 @@
   --line: #d9e0db;
   --green: #1f8f62;
   --green-dark: #126143;
-  --amber: #d99a1e;
   --red: #c23b3b;
   --blue: #326f9f;
   --shadow: 0 18px 38px rgba(31, 48, 42, 0.12);
@@ -343,11 +342,6 @@ h3 {
   background: var(--green);
 }
 
-.status-badge.parcial,
-.status-dot.parcial {
-  background: var(--amber);
-}
-
 .status-badge.lleno,
 .status-dot.lleno {
   background: var(--red);
@@ -502,15 +496,6 @@ h3 {
   font-weight: 900;
 }
 
-.detail-strip {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-top: 1px solid var(--line);
-  background: #ffffff;
-}
-
 .status-dot {
   width: 0.9rem;
   height: 0.9rem;
@@ -518,13 +503,88 @@ h3 {
   flex: 0 0 auto;
 }
 
-.detail-strip strong,
-.detail-strip span {
+.spaces-panel {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.spaces-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.spaces-summary strong,
+.spaces-summary span {
   display: block;
 }
 
-.detail-strip span {
+.spaces-summary span {
   color: var(--muted);
+}
+
+.spaces-legend,
+.spaces-legend span,
+.spaces-footer {
+  display: flex;
+  align-items: center;
+}
+
+.spaces-legend {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.spaces-legend span {
+  gap: 0.35rem;
+}
+
+.parking-spaces-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr));
+  gap: 0.45rem;
+  max-height: 15rem;
+  overflow: auto;
+  padding: 0.15rem;
+}
+
+.parking-space {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2.35rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.parking-space.available {
+  border-color: rgba(31, 143, 98, 0.32);
+  color: var(--green-dark);
+  background: #e7f4ed;
+}
+
+.parking-space.occupied {
+  border-color: rgba(194, 59, 59, 0.28);
+  color: #8f2929;
+  background: #f8e8e8;
+}
+
+.spaces-footer {
+  justify-content: flex-end;
+  gap: 0.35rem;
+  color: var(--muted);
+}
+
+.spaces-footer strong {
+  color: var(--text);
 }
 
 .workspace-grid {

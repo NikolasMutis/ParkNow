@@ -1,93 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import { LocateFixed, MapPin } from 'lucide-react';
+import { Car, CheckCircle2, CircleOff, Grid3X3, MapPin } from 'lucide-react';
 import { getStatusMeta } from '../utils/availability.js';
 
-const IPIALES_CENTER = { lat: 0.825, lng: -77.64 };
-const MAP_SCRIPT_ID = 'google-maps-script';
+const markerPositions = [
+  { x: 45, y: 42 },
+  { x: 25, y: 72 },
+  { x: 58, y: 35 },
+  { x: 69, y: 22 },
+  { x: 36, y: 25 },
+  { x: 72, y: 62 },
+  { x: 18, y: 43 },
+  { x: 52, y: 76 },
+];
 
-function loadGoogleMaps(apiKey) {
-  if (window.google?.maps) return Promise.resolve(window.google.maps);
-
-  const existingScript = document.getElementById(MAP_SCRIPT_ID);
-  if (existingScript) {
-    return new Promise((resolve, reject) => {
-      existingScript.addEventListener('load', () => resolve(window.google.maps), { once: true });
-      existingScript.addEventListener('error', reject, { once: true });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.id = MAP_SCRIPT_ID;
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
-    script.async = true;
-    script.defer = true;
-    script.addEventListener('load', () => resolve(window.google.maps), { once: true });
-    script.addEventListener('error', reject, { once: true });
-    document.head.appendChild(script);
-  });
-}
-
-function MapView({ parkingLots, visibleParkingLots, selectedParkingLot, onSelectParkingLot }) {
-  const mapRef = useRef(null);
-  const markersRef = useRef([]);
-  const googleMapRef = useRef(null);
-  const [mapMode, setMapMode] = useState('fallback');
-
-  useEffect(() => {
-    const apiKey = getGoogleMapsApiKey();
-    if (!apiKey || !mapRef.current) {
-      setMapMode('fallback');
-      return;
-    }
-
-    let isMounted = true;
-
-    loadGoogleMaps(apiKey)
-      .then((maps) => {
-        if (!isMounted || !mapRef.current) return;
-
-        googleMapRef.current = new maps.Map(mapRef.current, {
-          center: IPIALES_CENTER,
-          zoom: 14,
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: false,
-        });
-        setMapMode('google');
-      })
-      .catch(() => setMapMode('fallback'));
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (mapMode !== 'google' || !window.google?.maps || !googleMapRef.current) return;
-
-    markersRef.current.forEach((marker) => marker.setMap(null));
-    markersRef.current = visibleParkingLots.map((parkingLot) => {
-      const meta = getStatusMeta(parkingLot.status);
-      const marker = new window.google.maps.Marker({
-        position: { lat: Number(parkingLot.latitude), lng: Number(parkingLot.longitude) },
-        map: googleMapRef.current,
-        title: parkingLot.name,
-        icon: {
-          path: window.google.maps.SymbolPath.CIRCLE,
-          fillColor: meta.color,
-          fillOpacity: 0.95,
-          strokeColor: '#ffffff',
-          strokeWeight: selectedParkingLot?.id === parkingLot.id ? 4 : 2,
-          scale: selectedParkingLot?.id === parkingLot.id ? 12 : 9,
-        },
-      });
-
-      marker.addListener('click', () => onSelectParkingLot(parkingLot.id));
-      return marker;
-    });
-  }, [mapMode, onSelectParkingLot, selectedParkingLot?.id, visibleParkingLots]);
-
+function MapView({ visibleParkingLots, selectedParkingLot, onSelectParkingLot }) {
   return (
     <section className="map-panel" aria-label="Mapa de disponibilidad">
       <div className="map-toolbar">
@@ -95,50 +20,29 @@ function MapView({ parkingLots, visibleParkingLots, selectedParkingLot, onSelect
           <h2>{selectedParkingLot?.name ?? 'Parqueaderos registrados'}</h2>
         </div>
         <span className="map-mode">
-          <LocateFixed size={16} aria-hidden="true" />
-          {mapMode === 'google' ? 'Google Maps' : 'Vista local'}
+          <Grid3X3 size={16} aria-hidden="true" />
+          Vista de puestos
         </span>
       </div>
 
-      <div className="map-canvas" ref={mapRef}>
-        {mapMode === 'fallback' && (
-          <FallbackMap
-            parkingLots={parkingLots}
-            visibleParkingLots={visibleParkingLots}
-            selectedParkingLot={selectedParkingLot}
-            onSelectParkingLot={onSelectParkingLot}
-          />
-        )}
+      <div className="map-canvas">
+        <FallbackMap
+          visibleParkingLots={visibleParkingLots}
+          selectedParkingLot={selectedParkingLot}
+          onSelectParkingLot={onSelectParkingLot}
+        />
       </div>
 
       {selectedParkingLot && (
-        <div className="detail-strip">
-          <span className={`status-dot ${selectedParkingLot.status}`} aria-hidden="true" />
-          <div>
-            <strong>{selectedParkingLot.availableSpaces} cupos disponibles</strong>
-            <span>
-              {selectedParkingLot.address} - {selectedParkingLot.schedule}
-            </span>
-          </div>
-        </div>
+        <ParkingSpacesView parkingLot={selectedParkingLot} />
       )}
     </section>
   );
 }
 
-function getGoogleMapsApiKey() {
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim();
-
-  if (!apiKey || apiKey.includes('tu_api_key') || apiKey.includes('google_maps')) {
-    return '';
-  }
-
-  return apiKey.startsWith('AIza') ? apiKey : '';
-}
-
 function FallbackMap({ visibleParkingLots, selectedParkingLot, onSelectParkingLot }) {
   return (
-    <div className="fallback-map" role="img" aria-label="Mapa visual de parqueaderos en Ipiales">
+    <div className="fallback-map" role="img" aria-label="Selector visual de parqueaderos en Ipiales">
       <span className="road road-main" />
       <span className="road road-secondary" />
       <span className="road road-market" />
@@ -146,15 +50,17 @@ function FallbackMap({ visibleParkingLots, selectedParkingLot, onSelectParkingLo
       <span className="zone-label north">Norte</span>
       <span className="zone-label south">Terminal</span>
 
-      {visibleParkingLots.map((parkingLot) => {
+      {visibleParkingLots.map((parkingLot, index) => {
         const meta = getStatusMeta(parkingLot.status);
+        const position = markerPositions[index % markerPositions.length];
+
         return (
           <button
             className={selectedParkingLot?.id === parkingLot.id ? 'map-marker active' : 'map-marker'}
             key={parkingLot.id}
             style={{
-              '--marker-x': `${parkingLot.mapPosition.x}%`,
-              '--marker-y': `${parkingLot.mapPosition.y}%`,
+              '--marker-x': `${position.x}%`,
+              '--marker-y': `${position.y}%`,
               '--marker-color': meta.color,
             }}
             type="button"
@@ -166,6 +72,57 @@ function FallbackMap({ visibleParkingLots, selectedParkingLot, onSelectParkingLo
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function ParkingSpacesView({ parkingLot }) {
+  const totalSpaces = Math.max(Number(parkingLot.totalSpaces) || 0, 0);
+  const availableSpaces = Math.min(Math.max(Number(parkingLot.availableSpaces) || 0, 0), totalSpaces);
+  const occupiedSpaces = totalSpaces - availableSpaces;
+  const spaces = Array.from({ length: totalSpaces }, (_, index) => ({
+    id: index + 1,
+    isAvailable: index < availableSpaces,
+  }));
+
+  return (
+    <div className="spaces-panel" aria-label={`Puestos de ${parkingLot.name}`}>
+      <div className="spaces-summary">
+        <span className={`status-dot ${parkingLot.status}`} aria-hidden="true" />
+        <div>
+          <strong>{availableSpaces} libres de {totalSpaces} puestos</strong>
+          <span>{parkingLot.address} - {parkingLot.schedule}</span>
+        </div>
+      </div>
+
+      <div className="spaces-legend" aria-label="Leyenda de puestos">
+        <span>
+          <CheckCircle2 size={16} aria-hidden="true" />
+          Libre
+        </span>
+        <span>
+          <CircleOff size={16} aria-hidden="true" />
+          Ocupado
+        </span>
+      </div>
+
+      <div className="parking-spaces-grid">
+        {spaces.map((space) => (
+          <span
+            className={space.isAvailable ? 'parking-space available' : 'parking-space occupied'}
+            key={space.id}
+            title={`Puesto ${space.id}: ${space.isAvailable ? 'Libre' : 'Ocupado'}`}
+          >
+            <Car size={16} aria-hidden="true" />
+            {space.id}
+          </span>
+        ))}
+      </div>
+
+      <div className="spaces-footer">
+        <strong>{occupiedSpaces}</strong>
+        <span>puestos ocupados</span>
+      </div>
     </div>
   );
 }

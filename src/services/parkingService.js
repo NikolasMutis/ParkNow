@@ -113,10 +113,8 @@ function ensureSupabase() {
 function fromSupabaseParkingLot(row) {
   const totalSpaces = Number(row.total_spaces ?? row.totalSpaces ?? 0);
   const availableSpaces = Number(row.available_spaces ?? row.availableSpaces ?? 0);
-  const latitude = Number(row.latitude);
-  const longitude = Number(row.longitude);
 
-  if (!row.id || !row.name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+  if (!row.id || !row.name || !Number.isFinite(totalSpaces)) {
     return null;
   }
 
@@ -128,13 +126,10 @@ function fromSupabaseParkingLot(row) {
     phone: row.phone ?? 'Sin telefono',
     schedule: row.schedule ?? 'Horario pendiente',
     rates: row.rates ?? 'Tarifa pendiente',
-    latitude,
-    longitude,
     totalSpaces,
     availableSpaces: Math.min(availableSpaces, totalSpaces),
     isActive: true,
     updatedAt: row.updated_at,
-    mapPosition: estimateMapPosition(latitude, longitude),
   };
 }
 
@@ -147,8 +142,6 @@ function toSupabaseParkingLot(form, ownerId) {
     phone: form.phone,
     schedule: form.schedule,
     rates: form.rates,
-    latitude: Number(form.latitude),
-    longitude: Number(form.longitude),
     total_spaces: Number(form.totalSpaces),
     available_spaces: Number(form.availableSpaces),
     is_active: Boolean(form.isActive),
@@ -159,14 +152,4 @@ function toSupabaseParkingLot(form, ownerId) {
   }
 
   return payload;
-}
-
-function estimateMapPosition(latitude, longitude) {
-  const x = ((longitude + 77.655) / 0.03) * 100;
-  const y = ((0.84 - latitude) / 0.035) * 100;
-
-  return {
-    x: Math.min(88, Math.max(12, x)),
-    y: Math.min(84, Math.max(16, y)),
-  };
 }

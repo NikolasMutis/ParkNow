@@ -6,7 +6,7 @@ ParkNow es una plataforma web para consultar, registrar y actualizar la disponib
 
 - React + Vite con archivos `.jsx`, `.js` y `.css`.
 - Supabase para autenticacion, base de datos, politicas RLS y consultas publicas.
-- Google Maps opcional mediante `VITE_GOOGLE_MAPS_API_KEY`; si no hay clave, la app muestra un mapa visual local de respaldo.
+- Vista visual local para seleccionar parqueaderos y consultar puestos libres u ocupados.
 
 ## Instalacion
 
@@ -40,7 +40,7 @@ Supabase Auth almacena las contrasenas de forma segura. La tabla `profiles` guar
 - M01 Autenticacion: registro, inicio de sesion, recuperacion y cierre de sesion.
 - M02 Pagina principal: vista publica, busqueda, mapa y acceso a detalle.
 - M03 Gestion de parqueaderos: registro, edicion, desactivacion y actualizacion de cupos.
-- M04 Mapa y disponibilidad: indicadores por color, detalle y disponibilidad en tiempo real.
+- M04 Disponibilidad: indicadores por color, detalle y puestos libres u ocupados.
 
 ## Flujo recomendado en GitHub
 

@@ -10,8 +10,6 @@ const emptyParkingForm = {
   phone: '',
   schedule: '',
   rates: '',
-  latitude: '',
-  longitude: '',
   totalSpaces: 0,
   availableSpaces: 0,
   isActive: true,
@@ -31,8 +29,6 @@ function AdminWorkspace({ selectedParkingLot }) {
       phone: selectedParkingLot.phone,
       schedule: selectedParkingLot.schedule,
       rates: selectedParkingLot.rates,
-      latitude: selectedParkingLot.latitude,
-      longitude: selectedParkingLot.longitude,
       totalSpaces: selectedParkingLot.totalSpaces,
       availableSpaces: selectedParkingLot.availableSpaces,
       isActive: selectedParkingLot.isActive,
@@ -100,26 +96,6 @@ function AdminWorkspace({ selectedParkingLot }) {
         <label className="wide">
           Tarifas
           <input value={form.rates} onChange={(event) => updateField('rates', event.target.value)} required />
-        </label>
-        <label>
-          Latitud
-          <input
-            type="number"
-            step="0.000001"
-            value={form.latitude}
-            onChange={(event) => updateField('latitude', event.target.value)}
-            required
-          />
-        </label>
-        <label>
-          Longitud
-          <input
-            type="number"
-            step="0.000001"
-            value={form.longitude}
-            onChange={(event) => updateField('longitude', event.target.value)}
-            required
-          />
         </label>
         <label>
           Puestos totales
