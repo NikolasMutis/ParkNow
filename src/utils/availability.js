@@ -3,6 +3,10 @@ export const statusMeta = {
     label: 'Disponible',
     color: '#1f8f62',
   },
+  parcial: {
+    label: 'Parcial',
+    color: '#e3b536',
+  },
   lleno: {
     label: 'Lleno',
     color: '#c23b3b',
@@ -22,6 +26,11 @@ export function normalizeParkingLot(parkingLot) {
 
 export function getAvailabilityStatus(parkingLot) {
   if (parkingLot.availableSpaces <= 0) return 'lleno';
+  if (!parkingLot.totalSpaces) return 'disponible';
+
+  const availableRatio = parkingLot.availableSpaces / parkingLot.totalSpaces;
+  if (availableRatio <= 0.35) return 'parcial';
+
   return 'disponible';
 }
 

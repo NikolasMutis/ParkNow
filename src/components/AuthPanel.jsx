@@ -1,5 +1,18 @@
-import { KeyRound, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowRight,
+  AtSign,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LockKeyhole,
+  Mail,
+  Phone,
+  ShieldCheck,
+  UserRound,
+  X,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import BrandLogo from './BrandLogo.jsx';
 import { isSupabaseConfigured } from '../lib/supabaseClient.js';
 import { registerAdministrator, requestPasswordReset, signInAdministrator } from '../services/parkingService.js';
 
@@ -10,21 +23,33 @@ const initialForm = {
   phone: '',
   username: '',
   password: '',
+  confirmPassword: '',
 };
 
-function AuthPanel() {
-  const [mode, setMode] = useState('login');
+const modeLabels = {
+  login: 'Iniciar sesion',
+  register: 'Registro de Administrador',
+  recovery: 'Recuperar contrasena',
+};
+
+function AuthPanel({ initialMode = 'login', onClose }) {
+  const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const titleByMode = {
-    login: 'Inicio de sesion',
-    register: 'Registro de administrador',
-    recovery: 'Recuperacion de contrasena',
-  };
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [mode]);
 
   function updateField(field, value) {
     setForm((currentForm) => ({ ...currentForm, [field]: value }));
+  }
+
+  function changeMode(nextMode) {
+    setMode(nextMode);
+    setMessage('');
   }
 
   async function handleSubmit(event) {
@@ -38,6 +63,11 @@ function AuthPanel() {
 
     if (mode !== 'recovery' && !isValidPassword(form.password)) {
       setMessage('La contrasena debe tener minimo 8 caracteres y una mayuscula.');
+      return;
+    }
+
+    if (mode === 'register' && form.password !== form.confirmPassword) {
+      setMessage('La confirmacion de contrasena no coincide.');
       return;
     }
 
@@ -62,112 +92,398 @@ function AuthPanel() {
   }
 
   return (
-    <section className="tool-panel auth-panel" aria-labelledby="auth-title">
-      <div className="panel-heading">
-        <span className="panel-icon">
-          <ShieldCheck size={22} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 id="auth-title">{titleByMode[mode]}</h2>
-        </div>
+    <div className={`auth-shell auth-shell--${mode}`}>
+      <header className="auth-topbar">
+        <a className="topbar-brand" href="/" aria-label="ParkNow">
+          <BrandLogo />
+        </a>
+        <button
+          className="icon-button close-button"
+          type="button"
+          aria-label="Cerrar"
+          onClick={onClose ?? (() => changeMode('login'))}
+        >
+          <X size={28} aria-hidden="true" />
+        </button>
+      </header>
+
+      <main className={`auth-main auth-main--${mode}`} aria-label="Autenticacion ParkNow">
+        {mode === 'login' && <BrandShowcase />}
+
+        <section className={`auth-card auth-card--${mode}`} aria-labelledby="auth-title">
+          {mode === 'login' && (
+            <LoginForm
+              form={form}
+              message={message}
+              showPassword={showPassword}
+              onFieldChange={updateField}
+              onModeChange={changeMode}
+              onSubmit={handleSubmit}
+              onTogglePassword={() => setShowPassword((current) => !current)}
+            />
+          )}
+
+          {mode === 'register' && (
+            <RegisterForm
+              form={form}
+              message={message}
+              showConfirmPassword={showConfirmPassword}
+              showPassword={showPassword}
+              onFieldChange={updateField}
+              onModeChange={changeMode}
+              onSubmit={handleSubmit}
+              onToggleConfirmPassword={() => setShowConfirmPassword((current) => !current)}
+              onTogglePassword={() => setShowPassword((current) => !current)}
+            />
+          )}
+
+          {mode === 'recovery' && (
+            <RecoveryForm
+              form={form}
+              message={message}
+              onFieldChange={updateField}
+              onModeChange={changeMode}
+              onSubmit={handleSubmit}
+            />
+          )}
+        </section>
+      </main>
+
+      <AuthFooter />
+    </div>
+  );
+}
+
+function LoginForm({ form, message, showPassword, onFieldChange, onModeChange, onSubmit, onTogglePassword }) {
+  return (
+    <>
+      <div className="auth-title-block">
+        <h1 id="auth-title">{modeLabels.login}</h1>
+        <p>Ingresa tus credenciales para continuar</p>
       </div>
 
-      <div className="segmented-control" role="tablist" aria-label="Opciones de autenticacion">
-        <button className={mode === 'login' ? 'active' : ''} type="button" onClick={() => setMode('login')}>
-          <LogIn size={16} aria-hidden="true" />
-          Entrar
-        </button>
-        <button className={mode === 'register' ? 'active' : ''} type="button" onClick={() => setMode('register')}>
-          <UserPlus size={16} aria-hidden="true" />
-          Registro
-        </button>
-        <button className={mode === 'recovery' ? 'active' : ''} type="button" onClick={() => setMode('recovery')}>
-          <KeyRound size={16} aria-hidden="true" />
-          Recuperar
-        </button>
-      </div>
-
-      <form className="form-grid" onSubmit={handleSubmit}>
-        {mode === 'register' && (
-          <>
-            <label>
-              Nombre
-              <input
-                type="text"
-                value={form.firstName}
-                onChange={(event) => updateField('firstName', event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Apellidos
-              <input
-                type="text"
-                value={form.lastName}
-                onChange={(event) => updateField('lastName', event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Telefono
-              <input
-                type="tel"
-                value={form.phone}
-                onChange={(event) => updateField('phone', event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Usuario
-              <input
-                type="text"
-                value={form.username}
-                onChange={(event) => updateField('username', event.target.value)}
-                required
-              />
-            </label>
-          </>
-        )}
-
-        <label className="wide">
-          Correo electronico
-          <span className="input-with-icon">
-            <Mail size={18} aria-hidden="true" />
+      <form className="auth-form auth-form--login" onSubmit={onSubmit}>
+        <FieldShell label="Usuario o Correo" htmlFor="login-email">
+          <span className="input-control">
+            <UserRound size={18} aria-hidden="true" />
             <input
+              id="login-email"
               type="email"
               value={form.email}
-              onChange={(event) => updateField('email', event.target.value)}
+              onChange={(event) => onFieldChange('email', event.target.value)}
+              placeholder="nombre@ejemplo.com"
               required
             />
           </span>
-        </label>
+        </FieldShell>
 
-        {mode !== 'recovery' && (
-          <label className="wide">
-            Contrasena
-            <span className="input-with-icon">
-              <KeyRound size={18} aria-hidden="true" />
-              <input
-                type="password"
-                minLength="8"
-                value={form.password}
-                onChange={(event) => updateField('password', event.target.value)}
-                required
-              />
-            </span>
-          </label>
-        )}
+        <FieldShell label="Contrasena" htmlFor="login-password">
+          <span className="input-control">
+            <LockKeyhole size={18} aria-hidden="true" />
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              minLength="8"
+              value={form.password}
+              onChange={(event) => onFieldChange('password', event.target.value)}
+              placeholder="********"
+              required
+            />
+            <button
+              className="field-icon-button"
+              type="button"
+              aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+              onClick={onTogglePassword}
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </span>
+        </FieldShell>
 
-        <button className="primary-action wide" type="submit">
-          {mode === 'login' && <LogIn size={18} aria-hidden="true" />}
-          {mode === 'register' && <UserPlus size={18} aria-hidden="true" />}
-          {mode === 'recovery' && <KeyRound size={18} aria-hidden="true" />}
-          {titleByMode[mode]}
+        <button className="text-action forgot-action" type="button" onClick={() => onModeChange('recovery')}>
+          Olvidaste tu contrasena?
+        </button>
+
+        <button className="primary-action" type="submit">
+          Ingresar
+          <ArrowRight size={18} aria-hidden="true" />
         </button>
       </form>
 
+      <p className="mode-switch">
+        No tienes cuenta?
+        <button type="button" onClick={() => onModeChange('register')}>
+          Registrate
+        </button>
+      </p>
+
+      <SecurityBlock compact />
       {message && <p className="form-message">{message}</p>}
+    </>
+  );
+}
+
+function RegisterForm({
+  form,
+  message,
+  showConfirmPassword,
+  showPassword,
+  onFieldChange,
+  onModeChange,
+  onSubmit,
+  onToggleConfirmPassword,
+  onTogglePassword,
+}) {
+  return (
+    <>
+      <div className="register-brand">
+        <BrandLogo compact />
+      </div>
+
+      <div className="auth-title-block auth-title-block--register">
+        <h1 id="auth-title">{modeLabels.register}</h1>
+        <p>Crea una cuenta para gestionar tus espacios de estacionamiento.</p>
+      </div>
+
+      <form className="auth-form auth-form--register" onSubmit={onSubmit}>
+        <FormSection icon={<UserRound size={18} aria-hidden="true" />} title="Datos Personales">
+          <div className="register-grid">
+            <FieldShell label="Nombre" htmlFor="first-name">
+              <span className="input-control">
+                <UserRound size={17} aria-hidden="true" />
+                <input
+                  id="first-name"
+                  type="text"
+                  value={form.firstName}
+                  onChange={(event) => onFieldChange('firstName', event.target.value)}
+                  placeholder="Ej: Juan"
+                  required
+                />
+              </span>
+            </FieldShell>
+
+            <FieldShell label="Apellidos" htmlFor="last-name">
+              <span className="input-control">
+                <UserRound size={17} aria-hidden="true" />
+                <input
+                  id="last-name"
+                  type="text"
+                  value={form.lastName}
+                  onChange={(event) => onFieldChange('lastName', event.target.value)}
+                  placeholder="Ej: Perez Garcia"
+                  required
+                />
+              </span>
+            </FieldShell>
+
+            <FieldShell label="Correo Electronico" htmlFor="register-email">
+              <span className="input-control">
+                <Mail size={17} aria-hidden="true" />
+                <input
+                  id="register-email"
+                  type="email"
+                  value={form.email}
+                  onChange={(event) => onFieldChange('email', event.target.value)}
+                  placeholder="juan.perez@empresa.com"
+                  required
+                />
+              </span>
+            </FieldShell>
+
+            <FieldShell label="Telefono" htmlFor="phone">
+              <span className="input-control">
+                <Phone size={17} aria-hidden="true" />
+                <input
+                  id="phone"
+                  type="tel"
+                  value={form.phone}
+                  onChange={(event) => onFieldChange('phone', event.target.value)}
+                  placeholder="+34 600 000 000"
+                  required
+                />
+              </span>
+            </FieldShell>
+          </div>
+        </FormSection>
+
+        <FormSection icon={<LockKeyhole size={18} aria-hidden="true" />} title="Datos de Acceso">
+          <div className="register-grid">
+            <FieldShell className="wide-field" label="Usuario" htmlFor="username">
+              <span className="input-control">
+                <AtSign size={17} aria-hidden="true" />
+                <input
+                  id="username"
+                  type="text"
+                  value={form.username}
+                  onChange={(event) => onFieldChange('username', event.target.value)}
+                  placeholder="juanperez_admin"
+                  required
+                />
+              </span>
+            </FieldShell>
+
+            <FieldShell label="Contrasena" htmlFor="register-password">
+              <span className="input-control">
+                <KeyRound size={17} aria-hidden="true" />
+                <input
+                  id="register-password"
+                  type={showPassword ? 'text' : 'password'}
+                  minLength="8"
+                  value={form.password}
+                  onChange={(event) => onFieldChange('password', event.target.value)}
+                  placeholder="********"
+                  required
+                />
+                <button
+                  className="field-icon-button"
+                  type="button"
+                  aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+                  onClick={onTogglePassword}
+                >
+                  {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                </button>
+              </span>
+              <span className="password-rule">Requisito: min. 8 caracteres, 1 mayuscula</span>
+            </FieldShell>
+
+            <FieldShell label="Confirmar Contrasena" htmlFor="confirm-password">
+              <span className="input-control">
+                <ShieldCheck size={17} aria-hidden="true" />
+                <input
+                  id="confirm-password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  minLength="8"
+                  value={form.confirmPassword}
+                  onChange={(event) => onFieldChange('confirmPassword', event.target.value)}
+                  placeholder="********"
+                  required
+                />
+                <button
+                  className="field-icon-button"
+                  type="button"
+                  aria-label={showConfirmPassword ? 'Ocultar confirmacion' : 'Mostrar confirmacion'}
+                  onClick={onToggleConfirmPassword}
+                >
+                  {showConfirmPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                </button>
+              </span>
+            </FieldShell>
+          </div>
+        </FormSection>
+
+        <SecurityBlock />
+
+        <button className="primary-action" type="submit">
+          Registrarse
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
+      </form>
+
+      <p className="mode-switch mode-switch--small">
+        Ya tienes una cuenta?
+        <button type="button" onClick={() => onModeChange('login')}>
+          Inicia sesion aqui
+        </button>
+      </p>
+
+      {message && <p className="form-message">{message}</p>}
+    </>
+  );
+}
+
+function RecoveryForm({ form, message, onFieldChange, onModeChange, onSubmit }) {
+  return (
+    <>
+      <div className="register-brand recovery-brand">
+        <BrandLogo compact />
+      </div>
+
+      <div className="auth-title-block">
+        <h1 id="auth-title">{modeLabels.recovery}</h1>
+        <p>Te enviaremos un enlace al correo registrado.</p>
+      </div>
+
+      <form className="auth-form auth-form--login" onSubmit={onSubmit}>
+        <FieldShell label="Correo electronico" htmlFor="recovery-email">
+          <span className="input-control">
+            <Mail size={18} aria-hidden="true" />
+            <input
+              id="recovery-email"
+              type="email"
+              value={form.email}
+              onChange={(event) => onFieldChange('email', event.target.value)}
+              placeholder="nombre@ejemplo.com"
+              required
+            />
+          </span>
+        </FieldShell>
+
+        <button className="primary-action" type="submit">
+          Enviar enlace
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
+      </form>
+
+      <p className="mode-switch">
+        Recordaste tus datos?
+        <button type="button" onClick={() => onModeChange('login')}>
+          Inicia sesion
+        </button>
+      </p>
+
+      {message && <p className="form-message">{message}</p>}
+    </>
+  );
+}
+
+function FieldShell({ children, className = '', htmlFor, label }) {
+  return (
+    <label className={`field-shell ${className}`} htmlFor={htmlFor}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function FormSection({ children, icon, title }) {
+  return (
+    <fieldset className="form-section">
+      <legend>
+        <span>{icon}</span>
+        {title}
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
+
+function SecurityBlock({ compact = false }) {
+  return (
+    <div className={compact ? 'security-block security-block--compact' : 'security-block'}>
+      <ShieldCheck size={compact ? 15 : 18} aria-hidden="true" />
+      <span>
+        {compact ? 'Conexion segura SSL' : 'Tu contrasena sera almacenada de forma cifrada mediante protocolos de seguridad avanzados.'}
+      </span>
+    </div>
+  );
+}
+
+function BrandShowcase() {
+  return (
+    <section className="brand-showcase" aria-label="Identidad ParkNow">
+      <BrandLogo full />
     </section>
+  );
+}
+
+function AuthFooter() {
+  return (
+    <footer className="auth-footer">
+      <BrandLogo compact />
+      <p>2026 ParkNow. Todos los derechos reservados</p>
+      <p>Diseno y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
+      <p>Contactanos: 3147799126</p>
+    </footer>
   );
 }
 
