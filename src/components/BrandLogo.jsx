@@ -8,14 +8,8 @@ function BrandLogo({ className = '', compact = false, full = false }) {
   return (
     <span className={`brand-logo ${compact ? 'brand-logo--compact' : ''} ${className}`.trim()}>
       <span className="brand-logo__mark">
-        <img src={logoUrl} alt="" aria-hidden="true" />
+        <img src={logoUrl} alt="ParkNow" />
       </span>
-      {!compact && (
-        <span className="brand-logo__text">
-          <strong>ParkNow</strong>
-          <small>Parquea facil, vive mejor</small>
-        </span>
-      )}
     </span>
   );
 }

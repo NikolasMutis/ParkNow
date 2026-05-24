@@ -32,7 +32,12 @@ const modeLabels = {
   recovery: 'Recuperar contrasena',
 };
 
-function AuthPanel({ initialMode = 'login', onClose }) {
+const superAdminCredentials = {
+  users: ['admin@parknow.com', 'superadmin'],
+  password: 'Superadmin123',
+};
+
+function AuthPanel({ initialMode = 'login', onClose, onSuperAdminLogin }) {
   const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState('');
@@ -50,6 +55,21 @@ function AuthPanel({ initialMode = 'login', onClose }) {
   function changeMode(nextMode) {
     setMode(nextMode);
     setMessage('');
+  }
+
+  function handleSuperAdminAccess() {
+    const enteredUser = form.email.trim().toLowerCase();
+
+    if (
+      superAdminCredentials.users.includes(enteredUser) &&
+      form.password === superAdminCredentials.password
+    ) {
+      setMessage('');
+      onSuperAdminLogin?.();
+      return;
+    }
+
+    setMessage('Credenciales de superadmin incorrectas.');
   }
 
   async function handleSubmit(event) {
@@ -118,6 +138,7 @@ function AuthPanel({ initialMode = 'login', onClose }) {
               showPassword={showPassword}
               onFieldChange={updateField}
               onModeChange={changeMode}
+              onSuperAdminAccess={handleSuperAdminAccess}
               onSubmit={handleSubmit}
               onTogglePassword={() => setShowPassword((current) => !current)}
             />
@@ -154,7 +175,16 @@ function AuthPanel({ initialMode = 'login', onClose }) {
   );
 }
 
-function LoginForm({ form, message, showPassword, onFieldChange, onModeChange, onSubmit, onTogglePassword }) {
+function LoginForm({
+  form,
+  message,
+  showPassword,
+  onFieldChange,
+  onModeChange,
+  onSubmit,
+  onSuperAdminAccess,
+  onTogglePassword,
+}) {
   return (
     <>
       <div className="auth-title-block">
@@ -201,19 +231,23 @@ function LoginForm({ form, message, showPassword, onFieldChange, onModeChange, o
         </FieldShell>
 
         <button className="text-action forgot-action" type="button" onClick={() => onModeChange('recovery')}>
-          Olvidaste tu contrasena?
+          ¿Olvidaste tu contraseña?
         </button>
 
         <button className="primary-action" type="submit">
           Ingresar
           <ArrowRight size={18} aria-hidden="true" />
         </button>
+
+        <button className="superadmin-login-link" type="button" onClick={onSuperAdminAccess}>
+          Ingresar como Superadmin
+        </button>
       </form>
 
       <p className="mode-switch">
-        No tienes cuenta?
+        ¿No tienes cuenta?
         <button type="button" onClick={() => onModeChange('register')}>
-          Registrate
+          Regístrate
         </button>
       </p>
 
@@ -367,6 +401,7 @@ function RegisterForm({
                   {showConfirmPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
                 </button>
               </span>
+              <span className="password-rule password-rule--spacer" aria-hidden="true">Requisito</span>
             </FieldShell>
           </div>
         </FormSection>
@@ -458,12 +493,22 @@ function FormSection({ children, icon, title }) {
 }
 
 function SecurityBlock({ compact = false }) {
+  if (compact) {
+    return (
+      <div className="security-block security-block--compact">
+        <span className="security-heading">
+          <ShieldCheck size={15} aria-hidden="true" />
+          <strong>Conexion segura SSL</strong>
+        </span>
+        <small>Tus datos están protegidos bajo nuestra política de Privacidad y estándares internacionales de protección de datos.</small>
+      </div>
+    );
+  }
+
   return (
-    <div className={compact ? 'security-block security-block--compact' : 'security-block'}>
-      <ShieldCheck size={compact ? 15 : 18} aria-hidden="true" />
-      <span>
-        {compact ? 'Conexion segura SSL' : 'Tu contrasena sera almacenada de forma cifrada mediante protocolos de seguridad avanzados.'}
-      </span>
+    <div className="security-block">
+      <ShieldCheck size={18} aria-hidden="true" />
+      <span>Tu contrasena sera almacenada de forma cifrada mediante protocolos de seguridad avanzados.</span>
     </div>
   );
 }
@@ -481,7 +526,7 @@ function AuthFooter() {
     <footer className="auth-footer">
       <BrandLogo compact />
       <p>2026 ParkNow. Todos los derechos reservados</p>
-      <p>Diseno y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
+      <p>Diseño y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
       <p>Contactanos: 3147799126</p>
     </footer>
   );
