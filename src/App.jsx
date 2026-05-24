@@ -11,7 +11,6 @@ import {
   ImagePlus,
   Info,
   LayoutDashboard,
-  LockKeyhole,
   MapPin,
   Navigation,
   Phone,
@@ -26,6 +25,7 @@ import {
 import { useMemo, useState } from 'react';
 import BrandLogo from './components/BrandLogo.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
+import parkingDetailPhoto from './assets/parqueadero.jpg';
 import { mockParkingLots } from './data/mockParkingLots.js';
 import { getStatusMeta, normalizeParkingLot } from './utils/availability.js';
 
@@ -92,11 +92,11 @@ const initialRequests = [
 ];
 
 const demoUsers = [
-  ['Juan Perez', 'juan.perez@ejemplo.com'],
-  ['Maria Gomez', 'maria.gomez@ejemplo.com'],
-  ['Carlos Ramirez', 'carlos.ramirez@ejemplo.com'],
-  ['Laura Hernandez', 'laura.hernandez@ejemplo.com'],
-  ['Andres Martinez', 'andres.martinez@ejemplo.com'],
+  { name: 'Juan Perez', email: 'juan.perez@ejemplo.com', registeredAt: '04 Ene 2026' },
+  { name: 'Maria Gomez', email: 'maria.gomez@ejemplo.com', registeredAt: '18 Ene 2026' },
+  { name: 'Carlos Ramirez', email: 'carlos.ramirez@ejemplo.com', registeredAt: '02 Feb 2026' },
+  { name: 'Laura Hernandez', email: 'laura.hernandez@ejemplo.com', registeredAt: '16 Feb 2026' },
+  { name: 'Andres Martinez', email: 'andres.martinez@ejemplo.com', registeredAt: '01 Mar 2026' },
 ];
 
 function App() {
@@ -152,12 +152,22 @@ function App() {
   }
 
   if (view === 'auth') {
-    return <AuthPanel initialMode={authMode} onClose={() => setView('home')} />;
+    return (
+      <AuthPanel
+        initialMode={authMode}
+        onClose={() => setView('home')}
+        onSuperAdminLogin={() => {
+          setDetailRequest(null);
+          setAdminTab('requests');
+          setView('superadmin');
+        }}
+      />
+    );
   }
 
   return (
     <div className="app-shell">
-      <SiteHeader currentView={view} onNavigate={setView} onShowAuth={showAuth} />
+      {view !== 'superadmin' && <SiteHeader currentView={view} onNavigate={setView} onShowAuth={showAuth} />}
 
       {view === 'home' && (
         <HomePage
@@ -212,6 +222,7 @@ function App() {
           onDeleteRequest={(requestId) => setRequests((currentRequests) => currentRequests.filter((request) => request.id !== requestId))}
           onSelectRequest={setDetailRequest}
           onSetTab={setAdminTab}
+          onSignOut={() => showAuth('login')}
           onUpdateRequestStatus={updateRequestStatus}
         />
       )}
@@ -650,22 +661,28 @@ function SuperAdminPage({
   onDeleteRequest,
   onSelectRequest,
   onSetTab,
+  onSignOut,
   onUpdateRequestStatus,
 }) {
   if (detailRequest) {
+    function resolveRequest(status) {
+      onUpdateRequestStatus(detailRequest.id, status);
+      onBackToList();
+      onSetTab('requests');
+    }
+
     return (
       <main className="super-page super-page--detail">
         <SuperSidebar activeTab={activeTab} onSetTab={onSetTab} />
         <section className="request-detail">
           <div className="detail-header">
-            <BrandLogo compact />
             <h1>Detalles de la Solicitud</h1>
-            <button className="icon-button" type="button" onClick={onBackToList} aria-label="Cerrar">
-              <X size={19} aria-hidden="true" />
+            <button className="super-close-button" type="button" onClick={onBackToList} aria-label="Volver a aprobación de parqueaderos">
+              <X size={28} aria-hidden="true" />
             </button>
           </div>
           <div className="detail-card">
-            <div className="parking-photo detail-photo" />
+            <img className="detail-photo" src={parkingDetailPhoto} alt="Parqueadero" />
             <DetailGroup icon={<UserRound size={17} />} title="Informacion del dueno">
               <KeyValue label="Nombre" value={detailRequest.owner} />
               <KeyValue label="Telefono" value={detailRequest.phone} />
@@ -676,11 +693,11 @@ function SuperAdminPage({
               <KeyValue label="Ubicacion exacta" value={`${detailRequest.address}, Gran Plaza Ipiales`} />
             </DetailGroup>
             <div className="detail-actions">
-              <button className="approve-button" type="button" onClick={() => onUpdateRequestStatus(detailRequest.id, 'aprobado')}>
+              <button className="approve-button" type="button" onClick={() => resolveRequest('aprobado')}>
                 <Check size={16} aria-hidden="true" />
                 Aprobar
               </button>
-              <button className="reject-button" type="button" onClick={() => onUpdateRequestStatus(detailRequest.id, 'rechazado')}>
+              <button className="reject-button" type="button" onClick={() => resolveRequest('rechazado')}>
                 <X size={16} aria-hidden="true" />
                 Rechazar
               </button>
@@ -696,9 +713,9 @@ function SuperAdminPage({
       <SuperSidebar activeTab={activeTab} onSetTab={onSetTab} />
       <section className="super-content">
         <div className="super-title">
-          <h1>Aprobacion de Parqueaderos</h1>
-          <button className="icon-button" type="button" aria-label="Cerrar">
-            <X size={28} aria-hidden="true" />
+          <h1>Aprobación de Parqueaderos</h1>
+          <button className="super-logout-button" type="button" onClick={onSignOut}>
+            Cerrar sesion
           </button>
         </div>
 
@@ -729,10 +746,6 @@ function SuperSidebar({ activeTab, onSetTab }) {
         <UsersRound size={19} aria-hidden="true" />
         Usuarios
       </button>
-      <div className="super-user">
-        <LockKeyhole size={18} aria-hidden="true" />
-        <span><strong>Super Admin</strong>admin@parknow.com</span>
-      </div>
     </aside>
   );
 }
@@ -797,6 +810,17 @@ function RequestsAdmin({ requests, onDeleteRequest, onSelectRequest, onUpdateReq
 }
 
 function UsersAdmin() {
+  const usersPerPage = 2;
+  const [currentPage, setCurrentPage] = useState(1);
+  const [visibleDateEmail, setVisibleDateEmail] = useState(null);
+  const totalPages = Math.ceil(demoUsers.length / usersPerPage);
+  const pageUsers = demoUsers.slice((currentPage - 1) * usersPerPage, currentPage * usersPerPage);
+
+  function goToPage(nextPage) {
+    setCurrentPage(Math.min(Math.max(nextPage, 1), totalPages));
+    setVisibleDateEmail(null);
+  }
+
   return (
     <section className="users-card">
       <div className="users-title">
@@ -808,15 +832,44 @@ function UsersAdmin() {
       </div>
       <div className="users-table">
         <div className="users-row users-row--head"><span>Nombre de usuario</span><span>Correo electronico</span><span /></div>
-        {demoUsers.map(([name, email]) => (
-          <div className="users-row" key={email}>
-            <span><UserRound size={17} aria-hidden="true" />{name}</span>
-            <span>{email}</span>
-            <CalendarDays size={16} aria-hidden="true" />
+        {pageUsers.map((user) => (
+          <div className="users-row" key={user.email}>
+            <span><UserRound size={17} aria-hidden="true" />{user.name}</span>
+            <span>{user.email}</span>
+            <span className="registration-cell">
+              <button
+                className="calendar-button"
+                type="button"
+                onClick={() => setVisibleDateEmail((currentEmail) => (currentEmail === user.email ? null : user.email))}
+                aria-label={`Ver fecha de registro de ${user.name}`}
+              >
+                <CalendarDays size={16} aria-hidden="true" />
+              </button>
+              {visibleDateEmail === user.email && <small>{user.registeredAt}</small>}
+            </span>
           </div>
         ))}
       </div>
-      <div className="pager"><ChevronLeft size={16} /><strong>1</strong><span>2</span><span>3</span><ChevronRight size={16} /></div>
+      <div className="pager users-pager" aria-label="Paginacion de usuarios">
+        <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Pagina anterior">
+          <ChevronLeft size={16} aria-hidden="true" />
+        </button>
+        {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+          <button
+            className={currentPage === page ? 'active' : ''}
+            type="button"
+            key={page}
+            onClick={() => goToPage(page)}
+            aria-label={`Pagina ${page}`}
+            aria-current={currentPage === page ? 'page' : undefined}
+          >
+            {page}
+          </button>
+        ))}
+        <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage === totalPages} aria-label="Pagina siguiente">
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
     </section>
   );
 }
@@ -897,7 +950,7 @@ function SiteFooter() {
     <footer className="site-footer">
       <BrandLogo compact />
       <p>2026 ParkNow. Todos los derechos reservados</p>
-      <p>Diseno y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
+      <p>Diseño y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
       <p>Contactanos: 3147799126</p>
     </footer>
   );
