@@ -43,54 +43,34 @@ button:disabled {
 .brand-logo {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
   min-width: 0;
 }
 
 .brand-logo__mark {
   display: inline-flex;
-  width: 78px;
-  height: 78px;
+  width: 150px;
+  height: 84px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
+  overflow: visible;
+  background: transparent;
 }
 
 .brand-logo__mark img {
   width: 100%;
-  max-width: none;
   height: 100%;
-  object-fit: cover;
-  object-position: center 34%;
-  transform: translateY(-13%);
-}
-
-.brand-logo__text {
-  display: grid;
-  gap: 2px;
-  color: #336c50;
-  line-height: 1;
-}
-
-.brand-logo__text strong {
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.brand-logo__text small {
-  color: #5f7890;
-  font-size: 8px;
-  text-transform: uppercase;
+  object-fit: contain;
 }
 
 .brand-logo--compact .brand-logo__mark {
-  width: 28px;
-  height: 28px;
+  width: 118px;
+  height: 72px;
 }
 
 .brand-logo-full {
   display: block;
-  width: min(330px, 86%);
+  width: min(370px, 92%);
   height: auto;
 }
 
@@ -1162,15 +1142,15 @@ button:disabled {
 .super-sidebar {
   display: grid;
   grid-template-rows: auto auto auto 1fr auto;
-  gap: 12px;
+  gap: 6px;
   border-right: 1px solid #e2e8e7;
   background: #ffffff;
-  padding: 24px 16px;
+  padding: 14px 16px 24px;
 }
 
 .super-sidebar > .brand-logo {
   justify-self: start;
-  margin-bottom: 24px;
+  margin: -8px 0 4px -8px;
 }
 
 .super-sidebar button {
@@ -1196,18 +1176,8 @@ button:disabled {
 .super-user {
   display: flex;
   align-items: center;
-  gap: 12px;
   color: #51636c;
   font-size: 12px;
-}
-
-.super-user svg {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #346f51;
-  color: #ffffff;
-  padding: 9px;
 }
 
 .super-user span {
@@ -1238,6 +1208,36 @@ button:disabled {
   margin: 0;
   color: #346f51;
   font-size: 25px;
+}
+
+.super-logout-button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: #346f51;
+  color: #ffffff;
+  padding: 0 18px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.super-logout-button:hover {
+  background: #2b5e45;
+}
+
+.super-close-button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #20242b;
+}
+
+.super-close-button:hover {
+  background: rgba(52, 111, 81, 0.1);
 }
 
 .pending-card {
@@ -1433,7 +1433,7 @@ button:disabled {
 
 .users-row {
   display: grid;
-  grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.4fr) 40px;
+  grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.4fr) minmax(120px, auto);
   align-items: center;
   min-height: 72px;
   border-top: 1px solid #edf1f2;
@@ -1460,6 +1460,56 @@ button:disabled {
   color: #8a999f;
 }
 
+.registration-cell {
+  justify-content: end;
+  gap: 8px;
+}
+
+.calendar-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #8a999f;
+}
+
+.calendar-button:hover {
+  background: #eef6f1;
+  color: #346f51;
+}
+
+.registration-cell small {
+  color: #346f51;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.users-pager button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid #d9e2e4;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #2f3b43;
+  font-weight: 800;
+}
+
+.users-pager button.active {
+  border-color: #346f51;
+  background: #346f51;
+  color: #ffffff;
+}
+
+.users-pager button:disabled {
+  opacity: 0.42;
+}
+
 .super-page--detail {
   min-height: 690px;
 }
@@ -1473,7 +1523,7 @@ button:disabled {
 .detail-header {
   display: grid;
   width: 100%;
-  grid-template-columns: 80px 1fr 50px;
+  grid-template-columns: 42px 1fr 42px;
   align-items: center;
   min-height: 58px;
   background: #dbeee7;
@@ -1481,11 +1531,26 @@ button:disabled {
 }
 
 .detail-header h1 {
+  grid-column: 2;
   justify-self: center;
   margin: 0;
   color: #20242b;
   font-size: 20px;
   font-weight: 650;
+}
+
+.detail-header .super-close-button {
+  grid-column: 3;
+}
+
+.detail-back-button {
+  justify-self: start;
+  margin: 20px 0 0 42px;
+  border: 0;
+  background: transparent;
+  color: #346f51;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .detail-card {
@@ -1500,8 +1565,10 @@ button:disabled {
 
 .detail-photo {
   width: 280px;
-  min-height: 150px;
+  height: 150px;
   justify-self: center;
+  border-radius: 8px;
+  object-fit: cover;
 }
 
 .detail-group {
@@ -1648,6 +1715,10 @@ button:disabled {
   line-height: 1.3;
 }
 
+.site-footer > .brand-logo {
+  margin-top: -8px;
+}
+
 .auth-shell {
   --green: #346f51;
   --mint: #d7ebe4;
@@ -1713,6 +1784,7 @@ button:disabled {
 .brand-showcase {
   display: grid;
   justify-items: center;
+  transform: translate(18px, -76px);
 }
 
 .auth-card {
@@ -1758,7 +1830,7 @@ button:disabled {
 }
 
 .auth-title-block--register {
-  margin-top: -40px;
+  margin-top: -60px;
   padding-left: 94px;
   text-align: left;
 }
@@ -1769,7 +1841,7 @@ button:disabled {
 
 .auth-title-block--register p {
   max-width: 210px;
-  margin-top: 3px;
+  margin-top: 5px;
   color: #5e6670;
   font-size: 11px;
   line-height: 1.35;
@@ -1779,6 +1851,12 @@ button:disabled {
 .register-brand {
   display: inline-grid;
   justify-items: center;
+  margin-left: -18px;
+}
+
+.register-brand .brand-logo--compact .brand-logo__mark {
+  width: 128px;
+  height: 78px;
 }
 
 .recovery-brand {
@@ -1900,6 +1978,21 @@ button:disabled {
   background: #2d6247;
 }
 
+.superadmin-login-link {
+  justify-self: center;
+  border: 0;
+  background: transparent;
+  color: #c92d2d;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.superadmin-login-link:hover {
+  color: #a91f1f;
+  text-decoration: underline;
+}
+
 .mode-switch {
   display: flex;
   align-items: center;
@@ -1940,7 +2033,9 @@ button:disabled {
 }
 
 .security-block--compact {
-  justify-content: center;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
   min-height: auto;
   padding: 18px 0 0;
   border-width: 1px 0 0;
@@ -1948,6 +2043,25 @@ button:disabled {
   background: transparent;
   color: #8a9299;
   font-size: 11px;
+}
+
+.security-heading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.security-block--compact strong {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.security-block--compact small {
+  max-width: 280px;
+  font-size: 10px;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .form-section {
@@ -1960,8 +2074,22 @@ button:disabled {
 }
 
 .form-section + .form-section {
-  padding-top: 18px;
-  border-top: 1px solid #dae3e8;
+  position: relative;
+  padding-top: 14px;
+}
+
+.form-section + .form-section::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #dae3e8;
+}
+
+.form-section + .form-section legend {
+  margin-top: 12px;
 }
 
 .form-section legend {
@@ -2028,6 +2156,10 @@ button:disabled {
   color: #42494f;
   font-size: 8px;
   font-weight: 520;
+}
+
+.password-rule--spacer {
+  visibility: hidden;
 }
 
 .auth-form--register .primary-action {
