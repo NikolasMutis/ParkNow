@@ -45,7 +45,8 @@ const initialParkingForm = {
   capacity: 15,
   address: 'Calle 45 #12-12, Sector Centro',
   phone: '+57 300 000 0000',
-  coordinates: 'Decimal (latitud, longitud)',
+  latitude: '',
+  longitude: '',
   motoRate: '$ 3.000',
   carRate: '$ 5.000',
   opening: '07:00 AM',
@@ -166,7 +167,7 @@ function App() {
           selectedLot={selectedLot}
           onQueryChange={setQuery}
           onRegisterParking={() => {
-            setAdminMode('edit');
+            setAdminMode('register');
             setView('parking');
           }}
           onSelectLot={(lotId) => {
@@ -226,12 +227,20 @@ function App() {
 }
 
 function SiteHeader({ currentView, onNavigate, onShowAuth }) {
-  const navItems = [
+  const isParkingModule = currentView === 'parking';
+
+  const defaultNavItems = [
     ['home', 'Inicio'],
     ['availability', 'Disponibilidad'],
     ['parking', 'Mi parqueadero'],
     ['superadmin', 'Super Admin'],
   ];
+
+  const parkingNavItems = [
+    ['home', 'Inicio'],
+  ];
+
+  const navItems = isParkingModule ? parkingNavItems : defaultNavItems;
 
   return (
     <header className="site-header">
@@ -250,7 +259,7 @@ function SiteHeader({ currentView, onNavigate, onShowAuth }) {
           </button>
         ))}
         <button className="nav-login" type="button" onClick={() => onShowAuth('login')}>
-          Iniciar sesion
+          {isParkingModule ? 'Cerrar sesión' : 'Iniciar sesion'}
         </button>
       </nav>
     </header>
@@ -464,8 +473,8 @@ function ParkingManagementPage({
   onUpdateSlotStatus,
   onCloseSlotModal,
 }) {
-  if (mode === 'edit') {
-    return <ParkingForm form={form} onCancel={onSave} onFormChange={onFormChange} onSave={onSave} />;
+  if (mode === 'edit' || mode === 'register') {
+    return <ParkingForm form={form} mode={mode} onCancel={onSave} onFormChange={onFormChange} onSave={onSave} />;
   }
 
   return (
@@ -521,11 +530,11 @@ function ParkingManagementPage({
   );
 }
 
-function ParkingForm({ form, onCancel, onFormChange, onSave }) {
+function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
   return (
     <main className="parking-form-page">
       <section className="form-title-row">
-        <h1>Editar informacion del parqueadero</h1>
+        <h1>{mode === 'edit' ? 'Editar mi parqueadero' : 'Registrar mi parqueadero'}</h1>
         <button className="icon-button" type="button" onClick={onCancel} aria-label="Cerrar">
           <X size={21} aria-hidden="true" />
         </button>
@@ -543,7 +552,8 @@ function ParkingForm({ form, onCancel, onFormChange, onSave }) {
           </div>
           <TextField label="Ubicacion" value={form.address} onChange={(value) => onFormChange('address', value)} />
           <TextField label="Telefono" value={form.phone} onChange={(value) => onFormChange('phone', value)} />
-          <TextField label="Coordenadas geograficas" value={form.coordinates} onChange={(value) => onFormChange('coordinates', value)} />
+          <TextField label="Latitud" placeholder="Ej: 1.2136" value={form.latitude} onChange={(value) => onFormChange('latitude', value)} />
+          <TextField label="Longitud" placeholder="Ej: -77.2811" value={form.longitude} onChange={(value) => onFormChange('longitude', value)} />
         </fieldset>
 
         <fieldset className="form-block">
@@ -575,11 +585,11 @@ function ParkingForm({ form, onCancel, onFormChange, onSave }) {
   );
 }
 
-function TextField({ label, onChange, type = 'text', value }) {
+function TextField({ label, onChange, placeholder = '',  type = 'text', value }) {
   return (
     <label className="text-field">
       <span>{label}</span>
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} />
+      <input type={type} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }

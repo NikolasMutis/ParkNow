@@ -8,6 +8,8 @@ const emptyParkingForm = {
   address: '',
   zone: '',
   phone: '',
+  latitude: '',
+  longitude: '',
   schedule: '',
   rates: '',
   totalSpaces: 0,
@@ -27,6 +29,8 @@ function AdminWorkspace({ selectedParkingLot }) {
       address: selectedParkingLot.address,
       zone: selectedParkingLot.zone,
       phone: selectedParkingLot.phone,
+      latitude: selectedParkingLot.latitude ?? '',
+      longitude: selectedParkingLot.longitude ?? '',
       schedule: selectedParkingLot.schedule,
       rates: selectedParkingLot.rates,
       totalSpaces: selectedParkingLot.totalSpaces,
@@ -88,6 +92,20 @@ function AdminWorkspace({ selectedParkingLot }) {
         <label>
           Telefono
           <input value={form.phone} onChange={(event) => updateField('phone', event.target.value)} required />
+        </label>
+        <label>
+          Latitud
+          <input
+            placeholder="Ej: 1.2136"
+            value={form.latitude}
+            onChange={(event) => updateField('latitude', event.target.value)}/>
+        </label>
+        <label>
+          Longitud
+          <input
+            placeholder="Ej: -77.2811"
+            value={form.longitude}
+            onChange={(event) => updateField('longitude', event.target.value)}/>
         </label>
         <label>
           Horario
