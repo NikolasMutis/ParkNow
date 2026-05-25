@@ -22,12 +22,25 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import BrandLogo from './components/BrandLogo.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import parkingDetailPhoto from './assets/parqueadero.jpg';
 import strategicParkingPhoto from '../Diseño/Parqueaderos/parqueadero 1.png';
 import { mockParkingLots } from './data/mockParkingLots.js';
+import {
+  deleteParkingLot,
+  getAdminParkingRequests,
+  getCurrentProfile,
+  getMyParkingLots,
+  getParkingSpaces,
+  getPublicParkingLots,
+  getRegisteredUsers,
+  signOutCurrentUser,
+  updateParkingApprovalStatus,
+  updateParkingSpaceStatus,
+  upsertParkingLot,
+} from './services/parkingService.js';
 import { getStatusMeta, normalizeParkingLot } from './utils/availability.js';
 
 const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Parqueaderos&ll=0.8236977,-77.636402&z=17&output=embed';
@@ -109,28 +122,203 @@ function App() {
   const [query, setQuery] = useState('');
   const [selectedLotId, setSelectedLotId] = useState('demo-norte');
   const [isRouteMapOpen, setIsRouteMapOpen] = useState(false);
+  const [parkingLots, setParkingLots] = useState(() => mockParkingLots.map(normalizeParkingLot));
   const [slots, setSlots] = useState(initialSlots);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [adminMode, setAdminMode] = useState('overview');
   const [parkingForm, setParkingForm] = useState(initialParkingForm);
   const [requests, setRequests] = useState(initialRequests);
+  const [users, setUsers] = useState(demoUsers);
   const [adminTab, setAdminTab] = useState('requests');
   const [detailRequest, setDetailRequest] = useState(null);
+  const [currentProfile, setCurrentProfile] = useState(null);
 
-  const parkingLots = useMemo(() => mockParkingLots.map(normalizeParkingLot), []);
   const selectedLot = parkingLots.find((lot) => lot.id === selectedLotId) ?? parkingLots[0];
   const filteredLots = useMemo(() => filterParkingLots(parkingLots, query), [parkingLots, query]);
   const slotStats = getSlotStats(slots);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadInitialData() {
+      await refreshPublicParkingLots();
+
+      try {
+        const profile = await getCurrentProfile();
+        if (!isMounted || !profile) return;
+
+        setCurrentProfile(profile);
+        if (profile.role === 'superadministrador') {
+          await loadSuperAdminData();
+          return;
+        }
+
+        await loadAdminParkingData(false);
+      } catch (error) {
+        console.warn('No hay sesion activa de Supabase.', error);
+      }
+    }
+
+    loadInitialData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (view !== 'availability' || !selectedLot) return undefined;
+
+    let isMounted = true;
+
+    async function loadSelectedParkingSpaces() {
+      if (isLocalRecordId(selectedLot.id)) {
+        setSlots(createSlotsFromParkingLot(selectedLot));
+        return;
+      }
+
+      try {
+        const nextSlots = await getParkingSpaces(selectedLot.id);
+        if (isMounted) {
+          setSlots(nextSlots.length > 0 ? nextSlots : createSlotsFromParkingLot(selectedLot));
+        }
+      } catch (error) {
+        console.warn('No fue posible cargar los puestos del parqueadero.', error);
+        if (isMounted) setSlots(createSlotsFromParkingLot(selectedLot));
+      }
+    }
+
+    loadSelectedParkingSpaces();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedLot?.id, view]);
 
   function showAuth(mode) {
     setAuthMode(mode);
     setView('auth');
   }
 
+  async function refreshPublicParkingLots() {
+    try {
+      const nextLots = await getPublicParkingLots();
+      const normalizedLots = nextLots.map(normalizeParkingLot);
+
+      if (normalizedLots.length === 0) return;
+
+      setParkingLots(normalizedLots);
+      setSelectedLotId((currentLotId) =>
+        normalizedLots.some((lot) => lot.id === currentLotId) ? currentLotId : normalizedLots[0].id,
+      );
+    } catch (error) {
+      console.warn('No fue posible cargar parqueaderos publicos desde Supabase.', error);
+    }
+  }
+
+  async function loadAdminParkingData(shouldOpenPanel = true) {
+    try {
+      const myParkingLots = await getMyParkingLots();
+      const myParkingLot = myParkingLots[0];
+
+      if (!myParkingLot) {
+        setParkingForm(initialParkingForm);
+        setSlots(initialSlots);
+        setAdminMode('register');
+        if (shouldOpenPanel) setView('parking');
+        return;
+      }
+
+      const normalizedLot = normalizeParkingLot(myParkingLot);
+      const nextSlots = await getParkingSpaces(normalizedLot.id);
+      setParkingForm(toParkingForm(normalizedLot));
+      setSlots(nextSlots.length > 0 ? nextSlots : createSlotsFromParkingLot(normalizedLot));
+      setAdminMode('overview');
+      if (shouldOpenPanel) setView('parking');
+    } catch (error) {
+      console.warn('No fue posible cargar el parqueadero del administrador.', error);
+      if (shouldOpenPanel) showAuth('login');
+    }
+  }
+
+  async function loadSuperAdminData() {
+    try {
+      const [nextRequests, nextUsers] = await Promise.all([
+        getAdminParkingRequests(),
+        getRegisteredUsers(),
+      ]);
+
+      setRequests(nextRequests);
+      setUsers(nextUsers);
+    } catch (error) {
+      console.warn('No fue posible cargar datos del superadministrador.', error);
+    }
+  }
+
+  async function handleAuthSuccess({ profile }) {
+    const nextProfile = profile ?? await getCurrentProfile();
+    if (!nextProfile) return;
+
+    setCurrentProfile(nextProfile);
+
+    if (nextProfile.role === 'superadministrador') {
+      setDetailRequest(null);
+      setAdminTab('requests');
+      await loadSuperAdminData();
+      setView('superadmin');
+      return;
+    }
+
+    await loadAdminParkingData(true);
+  }
+
+  async function handleSuperAdminLogin({ profile }) {
+    setCurrentProfile(profile ?? null);
+    setDetailRequest(null);
+    setAdminTab('requests');
+    await loadSuperAdminData();
+    setView('superadmin');
+  }
+
+  async function handleSignOut() {
+    try {
+      await signOutCurrentUser();
+    } catch (error) {
+      console.warn('No fue posible cerrar la sesion de Supabase.', error);
+    }
+
+    setCurrentProfile(null);
+    setDetailRequest(null);
+    setAdminMode('overview');
+    setView('home');
+  }
+
+  async function handleRegisterParkingAccess() {
+    if (!currentProfile) {
+      showAuth('register');
+      return;
+    }
+
+    if (currentProfile.role === 'superadministrador') {
+      setDetailRequest(null);
+      setAdminTab('requests');
+      await loadSuperAdminData();
+      setView('superadmin');
+      return;
+    }
+
+    await loadAdminParkingData(true);
+  }
+
   function updateParkingForm(field, value) {
     if (field === 'capacity') {
       const nextCapacity = clampCapacity(value);
-      setParkingForm((currentForm) => ({ ...currentForm, capacity: nextCapacity }));
+      setParkingForm((currentForm) => ({
+        ...currentForm,
+        capacity: nextCapacity,
+        totalSpaces: nextCapacity,
+        availableSpaces: Math.min(currentForm.availableSpaces ?? nextCapacity, nextCapacity),
+      }));
       setSlots((currentSlots) => resizeSlots(currentSlots, nextCapacity));
       return;
     }
@@ -138,50 +326,108 @@ function App() {
     setParkingForm((currentForm) => ({ ...currentForm, [field]: value }));
   }
 
-  function updateSlotStatus(status) {
+  async function handleSaveParkingLot() {
+    try {
+      const savedParkingLot = await upsertParkingLot({
+        ...parkingForm,
+        availableSpaces: getSlotStats(slots).available,
+      });
+      const normalizedLot = normalizeParkingLot(savedParkingLot);
+      const nextSlots = await getParkingSpaces(normalizedLot.id);
+
+      setParkingForm(toParkingForm(normalizedLot));
+      setSlots(nextSlots.length > 0 ? nextSlots : createSlotsFromParkingLot(normalizedLot));
+      setAdminMode('overview');
+      await refreshPublicParkingLots();
+    } catch (error) {
+      window.alert(error.message);
+    }
+  }
+
+  async function updateSlotStatus(status) {
     if (!selectedSlot) return;
-    setSlots((currentSlots) =>
-      currentSlots.map((slot) => (slot.id === selectedSlot.id ? { ...slot, status } : slot)),
-    );
+
+    try {
+      const updatedSlot = isLocalRecordId(selectedSlot.id)
+        ? { ...selectedSlot, status }
+        : await updateParkingSpaceStatus(selectedSlot.id, status);
+
+      const nextSlots = slots.map((slot) =>
+        slot.id === selectedSlot.id ? { ...slot, ...updatedSlot, status } : slot,
+      );
+
+      setSlots(nextSlots);
+      setParkingForm((currentForm) => ({
+        ...currentForm,
+        availableSpaces: getSlotStats(nextSlots).available,
+      }));
+    } catch (error) {
+      window.alert(error.message);
+    }
+
     setSelectedSlot(null);
   }
 
-  function updateRequestStatus(requestId, status) {
-    setRequests((currentRequests) =>
-      currentRequests.map((request) => (request.id === requestId ? { ...request, status } : request)),
-    );
-    setDetailRequest((currentRequest) =>
-      currentRequest?.id === requestId ? { ...currentRequest, status } : currentRequest,
-    );
+  async function updateRequestStatus(requestId, status) {
+    try {
+      if (!isLocalRecordId(requestId)) {
+        await updateParkingApprovalStatus(requestId, status);
+      }
+
+      setRequests((currentRequests) =>
+        currentRequests.map((request) => (request.id === requestId ? { ...request, status } : request)),
+      );
+      setDetailRequest((currentRequest) =>
+        currentRequest?.id === requestId ? { ...currentRequest, status } : currentRequest,
+      );
+      await refreshPublicParkingLots();
+    } catch (error) {
+      window.alert(error.message);
+    }
+  }
+
+  async function handleDeleteRequest(requestId) {
+    try {
+      if (!isLocalRecordId(requestId)) {
+        await deleteParkingLot(requestId);
+      }
+
+      setRequests((currentRequests) => currentRequests.filter((request) => request.id !== requestId));
+      setDetailRequest((currentRequest) => (currentRequest?.id === requestId ? null : currentRequest));
+      await refreshPublicParkingLots();
+    } catch (error) {
+      window.alert(error.message);
+    }
   }
 
   if (view === 'auth') {
     return (
       <AuthPanel
         initialMode={authMode}
+        onAuthSuccess={handleAuthSuccess}
         onClose={() => setView('home')}
-        onSuperAdminLogin={() => {
-          setDetailRequest(null);
-          setAdminTab('requests');
-          setView('superadmin');
-        }}
+        onSuperAdminLogin={handleSuperAdminLogin}
       />
     );
   }
 
   return (
     <div className="app-shell">
-      {view !== 'superadmin' && <SiteHeader currentView={view} onNavigate={setView} onShowAuth={showAuth} />}
+      {view !== 'superadmin' && (
+        <SiteHeader
+          currentView={view}
+          onNavigate={setView}
+          onShowAuth={showAuth}
+          onSignOut={handleSignOut}
+        />
+      )}
 
       {view === 'home' && (
         <HomePage
           filteredLots={filteredLots}
           query={query}
           onQueryChange={setQuery}
-          onRegisterParking={() => {
-            setAdminMode('register');
-            setView('parking');
-          }}
+          onRegisterParking={handleRegisterParkingAccess}
           onSelectLot={(lotId) => {
             setSelectedLotId(lotId);
             setView('availability');
@@ -206,8 +452,9 @@ function App() {
           stats={slotStats}
           selectedSlot={selectedSlot}
           onEdit={() => setAdminMode('edit')}
+          onCancel={() => setAdminMode('overview')}
           onFormChange={updateParkingForm}
-          onSave={() => setAdminMode('overview')}
+          onSave={handleSaveParkingLot}
           onSelectSlot={setSelectedSlot}
           onUpdateSlotStatus={updateSlotStatus}
           onCloseSlotModal={() => setSelectedSlot(null)}
@@ -219,11 +466,13 @@ function App() {
           activeTab={adminTab}
           detailRequest={detailRequest}
           requests={requests}
+          users={users}
           onBackToList={() => setDetailRequest(null)}
-          onDeleteRequest={(requestId) => setRequests((currentRequests) => currentRequests.filter((request) => request.id !== requestId))}
+          onDeleteRequest={handleDeleteRequest}
+          onRefresh={loadSuperAdminData}
           onSelectRequest={setDetailRequest}
           onSetTab={setAdminTab}
-          onSignOut={() => showAuth('login')}
+          onSignOut={handleSignOut}
           onUpdateRequestStatus={updateRequestStatus}
         />
       )}
@@ -237,7 +486,7 @@ function App() {
   );
 }
 
-function SiteHeader({ currentView, onNavigate, onShowAuth }) {
+function SiteHeader({ currentView, onNavigate, onShowAuth, onSignOut }) {
   const isParkingModule = currentView === 'parking';
 
   const defaultNavItems = [
@@ -267,7 +516,7 @@ function SiteHeader({ currentView, onNavigate, onShowAuth }) {
             {label}
           </button>
         ))}
-        <button className="nav-login" type="button" onClick={() => onShowAuth('login')}>
+        <button className="nav-login" type="button" onClick={() => (isParkingModule ? onSignOut() : onShowAuth('login'))}>
           {isParkingModule ? 'Cerrar sesión' : 'Iniciar sesion'}
         </button>
       </nav>
@@ -327,7 +576,7 @@ function HomePage({
       <section className="audience-grid" aria-label="Accesos principales">
         <ActionPanel tone="green" icon={<Car size={28} />} title="Necesitas parquear?">
           <p>Explora cientos de opciones en tiempo real y reserva tu cupo hoy mismo.</p>
-          <button type="button" onClick={() => onSelectLot(selectedLot.id)}>
+          <button type="button" onClick={() => filteredLots[0] && onSelectLot(filteredLots[0].id)}>
             Busca tu lugar ahora
           </button>
         </ActionPanel>
@@ -379,6 +628,8 @@ function ActionPanel({ children, icon, title, tone }) {
 
 function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
   const occupied = parkingLot.totalSpaces - parkingLot.availableSpaces;
+  const rateRows = getParkingRateRows(parkingLot);
+  const scheduleLabel = getParkingSchedule(parkingLot);
 
   return (
     <main className="availability-page">
@@ -420,15 +671,16 @@ function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
         <aside className="detail-sidebar">
           <InfoCard icon={<LayoutDashboard size={18} />} title="Tarifas actuales">
             <div className="rate-grid">
-              <strong>Carro<span>$5.000/h</span></strong>
-              <strong>Moto<span>$3.000/h</span></strong>
+              {rateRows.map((rate) => (
+                <strong key={rate.label}>{rate.label}<span>{rate.value}</span></strong>
+              ))}
             </div>
           </InfoCard>
 
           <InfoCard icon={<Clock3 size={18} />} title="Horarios">
             <div className="schedule-row">
               <span>Lunes a Domingo</span>
-              <strong>7:00 AM - 10:00 PM</strong>
+              <strong>{scheduleLabel}</strong>
             </div>
           </InfoCard>
 
@@ -479,6 +731,7 @@ function ParkingManagementPage({
   slots,
   stats,
   selectedSlot,
+  onCancel,
   onEdit,
   onFormChange,
   onSave,
@@ -487,7 +740,7 @@ function ParkingManagementPage({
   onCloseSlotModal,
 }) {
   if (mode === 'edit' || mode === 'register') {
-    return <ParkingForm form={form} mode={mode} onCancel={onSave} onFormChange={onFormChange} onSave={onSave} />;
+    return <ParkingForm form={form} mode={mode} onCancel={onCancel} onFormChange={onFormChange} onSave={onSave} />;
   }
 
   return (
@@ -495,7 +748,7 @@ function ParkingManagementPage({
       <section className="parking-head">
         <div>
           <span>Estado de la solicitud:</span>
-          <strong><Check size={14} aria-hidden="true" />Aceptada</strong>
+          <strong><Check size={14} aria-hidden="true" />{getApprovalLabel(form.approvalStatus)}</strong>
         </div>
         <h1>Mi Parqueadero</h1>
         <button className="ghost-action" type="button" onClick={onEdit}>
@@ -673,8 +926,10 @@ function SuperAdminPage({
   activeTab,
   detailRequest,
   requests,
+  users,
   onBackToList,
   onDeleteRequest,
+  onRefresh,
   onSelectRequest,
   onSetTab,
   onSignOut,
@@ -739,11 +994,12 @@ function SuperAdminPage({
           <RequestsAdmin
             requests={requests}
             onDeleteRequest={onDeleteRequest}
+            onRefresh={onRefresh}
             onSelectRequest={onSelectRequest}
             onUpdateRequestStatus={onUpdateRequestStatus}
           />
         ) : (
-          <UsersAdmin />
+          <UsersAdmin users={users} />
         )}
       </section>
     </main>
@@ -766,7 +1022,7 @@ function SuperSidebar({ activeTab, onSetTab }) {
   );
 }
 
-function RequestsAdmin({ requests, onDeleteRequest, onSelectRequest, onUpdateRequestStatus }) {
+function RequestsAdmin({ requests, onDeleteRequest, onRefresh, onSelectRequest, onUpdateRequestStatus }) {
   const pendingCount = requests.filter((request) => request.status === 'pendiente').length;
 
   return (
@@ -780,7 +1036,7 @@ function RequestsAdmin({ requests, onDeleteRequest, onSelectRequest, onUpdateReq
       <section className="admin-table-card">
         <div className="table-toolbar">
           <h2>Solicitudes</h2>
-          <button type="button"><RefreshCw size={16} aria-hidden="true" />Actualizar</button>
+          <button type="button" onClick={onRefresh}><RefreshCw size={16} aria-hidden="true" />Actualizar</button>
         </div>
         <div className="admin-table" role="table" aria-label="Solicitudes de parqueaderos">
           <div className="admin-row admin-row--head" role="row">
@@ -825,12 +1081,17 @@ function RequestsAdmin({ requests, onDeleteRequest, onSelectRequest, onUpdateReq
   );
 }
 
-function UsersAdmin() {
+function UsersAdmin({ users = demoUsers }) {
   const usersPerPage = 2;
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleDateEmail, setVisibleDateEmail] = useState(null);
-  const totalPages = Math.ceil(demoUsers.length / usersPerPage);
-  const pageUsers = demoUsers.slice((currentPage - 1) * usersPerPage, currentPage * usersPerPage);
+  const totalPages = Math.max(1, Math.ceil(users.length / usersPerPage));
+  const pageUsers = users.slice((currentPage - 1) * usersPerPage, currentPage * usersPerPage);
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setVisibleDateEmail(null);
+  }, [users]);
 
   function goToPage(nextPage) {
     setCurrentPage(Math.min(Math.max(nextPage, 1), totalPages));
@@ -980,6 +1241,67 @@ function filterParkingLots(parkingLots, query) {
   );
 }
 
+function toParkingForm(parkingLot) {
+  return {
+    id: parkingLot.id,
+    name: parkingLot.name ?? '',
+    capacity: parkingLot.totalSpaces ?? 1,
+    totalSpaces: parkingLot.totalSpaces ?? 1,
+    availableSpaces: parkingLot.availableSpaces ?? parkingLot.totalSpaces ?? 1,
+    address: parkingLot.address ?? '',
+    zone: parkingLot.zone ?? '',
+    phone: parkingLot.phone ?? '',
+    latitude: parkingLot.latitude ?? '',
+    longitude: parkingLot.longitude ?? '',
+    motoRate: parkingLot.motoRate ?? '',
+    carRate: parkingLot.carRate ?? '',
+    opening: parkingLot.opening ?? '',
+    closing: parkingLot.closing ?? '',
+    schedule: parkingLot.schedule ?? '',
+    rates: parkingLot.rates ?? '',
+    approvalStatus: parkingLot.approvalStatus ?? 'pendiente',
+    isActive: parkingLot.isActive ?? true,
+  };
+}
+
+function getParkingRateRows(parkingLot) {
+  const carRate = parkingLot.carRate ? `${parkingLot.carRate}/h` : '$5.000/h';
+  const motoRate = parkingLot.motoRate ? `${parkingLot.motoRate}/h` : '$3.000/h';
+
+  return [
+    { label: 'Carro', value: carRate },
+    { label: 'Moto', value: motoRate },
+  ];
+}
+
+function getParkingSchedule(parkingLot) {
+  if (parkingLot.opening && parkingLot.closing) {
+    return `${parkingLot.opening} - ${parkingLot.closing}`;
+  }
+
+  return parkingLot.schedule ?? '7:00 AM - 10:00 PM';
+}
+
+function getApprovalLabel(status) {
+  const labels = {
+    aprobado: 'Aceptada',
+    pendiente: 'Pendiente',
+    rechazado: 'Rechazada',
+  };
+
+  return labels[status] ?? 'Pendiente';
+}
+
+function createSlotsFromParkingLot(parkingLot) {
+  const totalSpaces = clampCapacity(parkingLot.totalSpaces ?? parkingLot.capacity ?? 1);
+  const availableSpaces = Math.min(Math.max(Number(parkingLot.availableSpaces ?? totalSpaces), 0), totalSpaces);
+  const occupiedIndexes = new Set(
+    Array.from({ length: totalSpaces - availableSpaces }, (_, index) => availableSpaces + index),
+  );
+
+  return createSlots(totalSpaces, occupiedIndexes);
+}
+
 function createSlots(total, occupiedIndexes = new Set()) {
   return Array.from({ length: total }, (_, index) => ({
     id: index + 1,
@@ -1020,6 +1342,10 @@ function clampCapacity(value) {
   const parsedValue = Number(value);
   if (!Number.isFinite(parsedValue)) return 1;
   return Math.min(Math.max(Math.round(parsedValue), 1), 150);
+}
+
+function isLocalRecordId(value) {
+  return typeof value === 'number' || String(value).startsWith('demo');
 }
 
 export default App;

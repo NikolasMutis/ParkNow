@@ -14,7 +14,13 @@ import {
 import { useEffect, useState } from 'react';
 import BrandLogo from './BrandLogo.jsx';
 import { isSupabaseConfigured } from '../lib/supabaseClient.js';
-import { registerAdministrator, requestPasswordReset, signInAdministrator } from '../services/parkingService.js';
+import {
+  getCurrentProfile,
+  registerAdministrator,
+  requestPasswordReset,
+  signInAdministrator,
+  signOutCurrentUser,
+} from '../services/parkingService.js';
 
 const initialForm = {
   firstName: '',
@@ -37,7 +43,7 @@ const superAdminCredentials = {
   password: 'Superadmin123',
 };
 
-function AuthPanel({ initialMode = 'login', onClose, onSuperAdminLogin }) {
+function AuthPanel({ initialMode = 'login', onAuthSuccess, onClose, onSuperAdminLogin }) {
   const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState('');
@@ -57,19 +63,38 @@ function AuthPanel({ initialMode = 'login', onClose, onSuperAdminLogin }) {
     setMessage('');
   }
 
-  function handleSuperAdminAccess() {
+  async function handleSuperAdminAccess() {
     const enteredUser = form.email.trim().toLowerCase();
 
-    if (
-      superAdminCredentials.users.includes(enteredUser) &&
-      form.password === superAdminCredentials.password
-    ) {
-      setMessage('');
-      onSuperAdminLogin?.();
+    if (!isSupabaseConfigured) {
+      if (
+        superAdminCredentials.users.includes(enteredUser) &&
+        form.password === superAdminCredentials.password
+      ) {
+        setMessage('');
+        onSuperAdminLogin?.({ profile: { role: 'superadministrador' } });
+        return;
+      }
+
+      setMessage('Configura Supabase en .env para activar este flujo.');
       return;
     }
 
-    setMessage('Credenciales de superadmin incorrectas.');
+    try {
+      await signInAdministrator(form.email, form.password);
+      const profile = await getCurrentProfile();
+
+      if (profile?.role === 'superadministrador') {
+        setMessage('');
+        onSuperAdminLogin?.({ profile });
+        return;
+      }
+
+      await signOutCurrentUser();
+      setMessage('Tu cuenta no tiene rol de superadministrador.');
+    } catch (error) {
+      setMessage(error.message);
+    }
   }
 
   async function handleSubmit(event) {
@@ -93,13 +118,19 @@ function AuthPanel({ initialMode = 'login', onClose, onSuperAdminLogin }) {
 
     try {
       if (mode === 'login') {
-        await signInAdministrator(form.email, form.password);
+        const authData = await signInAdministrator(form.email, form.password);
+        const profile = await getCurrentProfile();
         setMessage('Sesion iniciada correctamente.');
+        onAuthSuccess?.({ authData, profile });
       }
 
       if (mode === 'register') {
-        await registerAdministrator(form);
+        const authData = await registerAdministrator(form);
         setMessage('Registro creado. Revisa el correo de confirmacion si Supabase lo solicita.');
+        if (authData?.session) {
+          const profile = await getCurrentProfile();
+          onAuthSuccess?.({ authData, profile });
+        }
       }
 
       if (mode === 'recovery') {
