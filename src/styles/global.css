@@ -217,6 +217,20 @@ button:disabled {
   height: 430px;
 }
 
+.google-map-embed {
+  width: 100%;
+  height: 430px;
+  overflow: hidden;
+  background: #e8f1f6;
+}
+
+.google-map-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 .interactive-map--strip {
   min-height: 250px;
   border: 1px solid #dce8ec;
@@ -620,10 +634,6 @@ button:disabled {
   background: #ffd7d7;
 }
 
-.legend-dot.partial {
-  background: #f2dfa2;
-}
-
 .slot-map {
   display: grid;
   gap: 24px;
@@ -685,11 +695,6 @@ button:disabled {
 .slot-cell--occupied {
   background: #ffd8d8;
   color: #c94c4c;
-}
-
-.slot-cell--reserved {
-  background: #f1dda1;
-  color: #755c00;
 }
 
 .slot-cell:not(:disabled):hover {
@@ -768,10 +773,27 @@ button:disabled {
     linear-gradient(90deg, #d4e4ee 0 38%, #697783 38% 42%, #2e3e48 42% 68%, #d5dde3 68%);
 }
 
+.strategic-parking-photo {
+  display: block;
+  width: 100%;
+  height: 215px;
+  min-height: 215px;
+  object-fit: cover;
+}
+
+.parking-photo-card::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(18, 25, 29, 0.56), rgba(18, 25, 29, 0.04) 58%);
+  content: "";
+  pointer-events: none;
+}
+
 .parking-photo-card span {
   position: absolute;
   left: 18px;
   bottom: 17px;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -798,10 +820,6 @@ button:disabled {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.35;
-}
-
-.mini-map-strip {
-  margin-top: 22px;
 }
 
 .parking-head {
@@ -2239,6 +2257,10 @@ button:disabled {
   }
 
   .interactive-map--home {
+    height: 340px;
+  }
+
+  .google-map-embed {
     height: 340px;
   }
 

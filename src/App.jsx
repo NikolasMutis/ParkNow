@@ -26,8 +26,11 @@ import { useMemo, useState } from 'react';
 import BrandLogo from './components/BrandLogo.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import parkingDetailPhoto from './assets/parqueadero.jpg';
+import strategicParkingPhoto from '../Diseño/Parqueaderos/parqueadero 1.png';
 import { mockParkingLots } from './data/mockParkingLots.js';
 import { getStatusMeta, normalizeParkingLot } from './utils/availability.js';
+
+const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Parqueaderos&ll=0.8236977,-77.636402&z=17&output=embed';
 
 const mapPositions = [
   { x: 38, y: 53 },
@@ -174,7 +177,6 @@ function App() {
         <HomePage
           filteredLots={filteredLots}
           query={query}
-          selectedLot={selectedLot}
           onQueryChange={setQuery}
           onRegisterParking={() => {
             setAdminMode('register');
@@ -191,10 +193,8 @@ function App() {
       {view === 'availability' && (
         <AvailabilityPage
           parkingLot={selectedLot}
-          parkingLots={parkingLots}
           slots={slots}
           onOpenRouteMap={() => setIsRouteMapOpen(true)}
-          onSelectLot={setSelectedLotId}
         />
       )}
 
@@ -243,8 +243,6 @@ function SiteHeader({ currentView, onNavigate, onShowAuth }) {
   const defaultNavItems = [
     ['home', 'Inicio'],
     ['availability', 'Disponibilidad'],
-    ['parking', 'Mi parqueadero'],
-    ['superadmin', 'Super Admin'],
   ];
 
   const parkingNavItems = [
@@ -280,7 +278,6 @@ function SiteHeader({ currentView, onNavigate, onShowAuth }) {
 function HomePage({
   filteredLots,
   query,
-  selectedLot,
   onQueryChange,
   onRegisterParking,
   onSelectLot,
@@ -308,12 +305,7 @@ function HomePage({
           </button>
         </div>
 
-        <InteractiveMap
-          lots={filteredLots}
-          selectedLot={selectedLot}
-          variant="home"
-          onSelectLot={onSelectLot}
-        />
+        <GoogleMapsEmbed />
       </section>
 
       <section className="why-section" aria-labelledby="why-title">
@@ -350,6 +342,21 @@ function HomePage({
   );
 }
 
+function GoogleMapsEmbed() {
+  return (
+    <div className="google-map-embed" aria-label="Mapa de Google Maps con parqueaderos en Ipiales">
+      <iframe
+        className="google-map-frame"
+        src={googleMapsEmbedUrl}
+        title="Parqueaderos en Ipiales"
+        loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
+        allowFullScreen
+      />
+    </div>
+  );
+}
+
 function Feature({ children, icon, title }) {
   return (
     <article className="feature">
@@ -370,9 +377,8 @@ function ActionPanel({ children, icon, title, tone }) {
   );
 }
 
-function AvailabilityPage({ parkingLot, parkingLots, slots, onOpenRouteMap, onSelectLot }) {
+function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
   const occupied = parkingLot.totalSpaces - parkingLot.availableSpaces;
-  const statusMeta = getStatusMeta(parkingLot.status);
 
   return (
     <main className="availability-page">
@@ -406,7 +412,6 @@ function AvailabilityPage({ parkingLot, parkingLots, slots, onOpenRouteMap, onSe
             <div className="legend">
               <span><i className="legend-dot available" />Libre</span>
               <span><i className="legend-dot occupied" />Ocupado</span>
-              <span><i className="legend-dot partial" />Reservado</span>
             </div>
           </div>
           <SlotGrid slots={slots} readOnly />
@@ -428,7 +433,7 @@ function AvailabilityPage({ parkingLot, parkingLots, slots, onOpenRouteMap, onSe
           </InfoCard>
 
           <div className="parking-photo-card">
-            <div className="parking-photo" />
+            <img className="parking-photo strategic-parking-photo" src={strategicParkingPhoto} alt="Parqueadero en ubicacion estrategica" />
             <span>
               <MapPin size={16} aria-hidden="true" />
               Ubicacion Estrategica
@@ -445,9 +450,6 @@ function AvailabilityPage({ parkingLot, parkingLots, slots, onOpenRouteMap, onSe
         </aside>
       </section>
 
-      <section className="mini-map-strip" aria-label="Seleccion de parqueaderos">
-        <InteractiveMap lots={parkingLots} selectedLot={parkingLot} variant="strip" onSelectLot={onSelectLot} />
-      </section>
     </main>
   );
 }
@@ -624,18 +626,22 @@ function SlotGrid({ onSelectSlot, readOnly = false, slots }) {
         <div className="slot-section" key={rowIndex}>
           {rows.length > 1 && <span className="slot-section-label">Seccion {String.fromCharCode(65 + rowIndex)}</span>}
           <div className="slot-grid">
-            {row.map((slot) => (
-              <button
-                className={`slot-cell slot-cell--${slot.status}`}
-                disabled={readOnly}
-                key={slot.id}
-                type="button"
-                onClick={() => onSelectSlot?.(slot)}
-              >
-                <strong>{slot.label}</strong>
-                <span>{slot.status === 'available' ? 'Libre' : slot.status === 'reserved' ? 'Reservado' : 'Ocupado'}</span>
-              </button>
-            ))}
+            {row.map((slot) => {
+              const displayStatus = slot.status === 'available' ? 'available' : 'occupied';
+
+              return (
+                <button
+                  className={`slot-cell slot-cell--${displayStatus}`}
+                  disabled={readOnly}
+                  key={slot.id}
+                  type="button"
+                  onClick={() => onSelectSlot?.(slot)}
+                >
+                  <strong>{slot.label}</strong>
+                  <span>{displayStatus === 'available' ? 'Libre' : 'Ocupado'}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       ))}
