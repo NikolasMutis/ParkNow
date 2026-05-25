@@ -52,6 +52,13 @@ export async function signInAdministrator(email, password) {
   return data;
 }
 
+export async function signOutAdministrator() {
+  if (!isSupabaseConfigured) return;
+
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
 export async function registerAdministrator(form) {
   ensureSupabase();
 

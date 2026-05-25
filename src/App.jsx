@@ -44,6 +44,13 @@ import {
 import { getStatusMeta, normalizeParkingLot } from './utils/availability.js';
 
 const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Parqueaderos&ll=0.8236977,-77.636402&z=17&output=embed';
+const REQUESTS_PER_PAGE = 3;
+const USERS_PER_PAGE = 3;
+const requestStatusOrder = {
+  pendiente: 0,
+  rechazado: 1,
+  aprobado: 2,
+};
 
 const mapPositions = [
   { x: 38, y: 53 },
@@ -67,54 +74,11 @@ const initialParkingForm = {
   carRate: '$ 5.000',
   opening: '07:00 AM',
   closing: '10:00 PM',
+  imagePreview: null, 
 };
 
-const initialRequests = [
-  {
-    id: 1,
-    name: 'Park Plaza Central',
-    address: 'Av. Las Americas #45-12',
-    schedule: '24/7',
-    status: 'pendiente',
-    date: '12 Oct 2023',
-    owner: 'Alejandro Giraldo',
-    phone: '+57 321 456 7890',
-    email: 'a.giraldo@plaza.com',
-    capacity: '150 Vehiculos',
-  },
-  {
-    id: 2,
-    name: 'Parqueadero Norte',
-    address: 'Calle 100 #15-30',
-    schedule: '06:00 - 22:00',
-    status: 'aprobado',
-    date: '11 Oct 2023',
-    owner: 'Maria Gomez',
-    phone: '+57 315 900 4412',
-    email: 'm.gomez@parknow.com',
-    capacity: '100 Vehiculos',
-  },
-  {
-    id: 3,
-    name: 'Park-It Express',
-    address: 'Carrera 7 #72-01',
-    schedule: '24/7',
-    status: 'rechazado',
-    date: '10 Oct 2023',
-    owner: 'Carlos Ramirez',
-    phone: '+57 316 210 3390',
-    email: 'c.ramirez@parknow.com',
-    capacity: '60 Vehiculos',
-  },
-];
-
-const demoUsers = [
-  { name: 'Juan Perez', email: 'juan.perez@ejemplo.com', registeredAt: '04 Ene 2026' },
-  { name: 'Maria Gomez', email: 'maria.gomez@ejemplo.com', registeredAt: '18 Ene 2026' },
-  { name: 'Carlos Ramirez', email: 'carlos.ramirez@ejemplo.com', registeredAt: '02 Feb 2026' },
-  { name: 'Laura Hernandez', email: 'laura.hernandez@ejemplo.com', registeredAt: '16 Feb 2026' },
-  { name: 'Andres Martinez', email: 'andres.martinez@ejemplo.com', registeredAt: '01 Mar 2026' },
-];
+const initialRequests = [];
+const initialUsers = [];
 
 function App() {
   const [view, setView] = useState('home');
@@ -128,10 +92,12 @@ function App() {
   const [adminMode, setAdminMode] = useState('overview');
   const [parkingForm, setParkingForm] = useState(initialParkingForm);
   const [requests, setRequests] = useState(initialRequests);
-  const [users, setUsers] = useState(demoUsers);
+  const [users, setUsers] = useState(initialUsers);
+  const [isRefreshingRequests, setIsRefreshingRequests] = useState(false);
   const [adminTab, setAdminTab] = useState('requests');
   const [detailRequest, setDetailRequest] = useState(null);
   const [currentProfile, setCurrentProfile] = useState(null);
+  const [authRedirect, setAuthRedirect] = useState(null);
 
   const selectedLot = parkingLots.find((lot) => lot.id === selectedLotId) ?? parkingLots[0];
   const filteredLots = useMemo(() => filterParkingLots(parkingLots, query), [parkingLots, query]);
@@ -195,8 +161,9 @@ function App() {
     };
   }, [selectedLot?.id, view]);
 
-  function showAuth(mode) {
+  function showAuth(mode, redirect = null) {
     setAuthMode(mode);
+    setAuthRedirect(redirect);
     setView('auth');
   }
 
@@ -242,6 +209,7 @@ function App() {
   }
 
   async function loadSuperAdminData() {
+    setIsRefreshingRequests(true);
     try {
       const [nextRequests, nextUsers] = await Promise.all([
         getAdminParkingRequests(),
@@ -252,6 +220,8 @@ function App() {
       setUsers(nextUsers);
     } catch (error) {
       console.warn('No fue posible cargar datos del superadministrador.', error);
+    } finally {
+      setIsRefreshingRequests(false);
     }
   }
 
@@ -266,10 +236,19 @@ function App() {
       setAdminTab('requests');
       await loadSuperAdminData();
       setView('superadmin');
+      setAuthRedirect(null);
+      return;
+    }
+
+    if (authRedirect === 'parking-registration') {
+      setAdminMode('register');
+      setView('parking');
+      setAuthRedirect(null);
       return;
     }
 
     await loadAdminParkingData(true);
+    setAuthRedirect(null);
   }
 
   async function handleSuperAdminLogin({ profile }) {
@@ -278,6 +257,7 @@ function App() {
     setAdminTab('requests');
     await loadSuperAdminData();
     setView('superadmin');
+    setAuthRedirect(null);
   }
 
   async function handleSignOut() {
@@ -288,6 +268,7 @@ function App() {
     }
 
     setCurrentProfile(null);
+    setAuthRedirect(null);
     setDetailRequest(null);
     setAdminMode('overview');
     setView('home');
@@ -295,7 +276,7 @@ function App() {
 
   async function handleRegisterParkingAccess() {
     if (!currentProfile) {
-      showAuth('register');
+      showAuth('register', 'parking-registration');
       return;
     }
 
@@ -368,6 +349,19 @@ function App() {
     setSelectedSlot(null);
   }
 
+  async function refreshRequests() {
+    setIsRefreshingRequests(true);
+
+    try {
+      const nextRequests = await getAdminParkingRequests();
+      setRequests(sortParkingRequests(nextRequests));
+    } catch (error) {
+      console.warn('No fue posible actualizar las solicitudes.', error);
+    } finally {
+      setIsRefreshingRequests(false);
+    }
+  }
+
   async function updateRequestStatus(requestId, status) {
     try {
       if (!isLocalRecordId(requestId)) {
@@ -375,7 +369,7 @@ function App() {
       }
 
       setRequests((currentRequests) =>
-        currentRequests.map((request) => (request.id === requestId ? { ...request, status } : request)),
+        sortParkingRequests(currentRequests.map((request) => (request.id === requestId ? { ...request, status } : request))),
       );
       setDetailRequest((currentRequest) =>
         currentRequest?.id === requestId ? { ...currentRequest, status } : currentRequest,
@@ -405,7 +399,10 @@ function App() {
       <AuthPanel
         initialMode={authMode}
         onAuthSuccess={handleAuthSuccess}
-        onClose={() => setView('home')}
+        onClose={() => {
+          setAuthRedirect(null);
+          setView('home');
+        }}
         onSuperAdminLogin={handleSuperAdminLogin}
       />
     );
@@ -416,6 +413,7 @@ function App() {
       {view !== 'superadmin' && (
         <SiteHeader
           currentView={view}
+          isLoggedIn={Boolean(currentProfile)}
           onNavigate={setView}
           onShowAuth={showAuth}
           onSignOut={handleSignOut}
@@ -432,7 +430,6 @@ function App() {
             setSelectedLotId(lotId);
             setView('availability');
           }}
-          onShowAuth={showAuth}
         />
       )}
 
@@ -465,11 +462,12 @@ function App() {
         <SuperAdminPage
           activeTab={adminTab}
           detailRequest={detailRequest}
+          isRefreshingRequests={isRefreshingRequests}
           requests={requests}
           users={users}
           onBackToList={() => setDetailRequest(null)}
           onDeleteRequest={handleDeleteRequest}
-          onRefresh={loadSuperAdminData}
+          onRefreshRequests={refreshRequests}
           onSelectRequest={setDetailRequest}
           onSetTab={setAdminTab}
           onSignOut={handleSignOut}
@@ -486,7 +484,7 @@ function App() {
   );
 }
 
-function SiteHeader({ currentView, onNavigate, onShowAuth, onSignOut }) {
+function SiteHeader({ currentView, isLoggedIn, onNavigate, onShowAuth, onSignOut }) {
   const isParkingModule = currentView === 'parking';
 
   const defaultNavItems = [
@@ -505,7 +503,7 @@ function SiteHeader({ currentView, onNavigate, onShowAuth, onSignOut }) {
       <button className="site-brand" type="button" onClick={() => onNavigate('home')} aria-label="Ir al inicio">
         <BrandLogo />
       </button>
-      <nav className="site-nav" aria-label="Navegacion principal">
+      <nav className="site-nav" aria-label="Navegación principal">
         {navItems.map(([value, label]) => (
           <button
             className={currentView === value ? 'active' : ''}
@@ -516,8 +514,8 @@ function SiteHeader({ currentView, onNavigate, onShowAuth, onSignOut }) {
             {label}
           </button>
         ))}
-        <button className="nav-login" type="button" onClick={() => (isParkingModule ? onSignOut() : onShowAuth('login'))}>
-          {isParkingModule ? 'Cerrar sesión' : 'Iniciar sesion'}
+        <button className="nav-login" type="button" onClick={isLoggedIn ? onSignOut : () => onShowAuth('login')}>
+          {isLoggedIn ? 'Cerrar sesión' : 'Iniciar sesión'}
         </button>
       </nav>
     </header>
@@ -530,7 +528,6 @@ function HomePage({
   onQueryChange,
   onRegisterParking,
   onSelectLot,
-  onShowAuth,
 }) {
   return (
     <main className="home-page">
@@ -543,14 +540,14 @@ function HomePage({
               type="search"
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="Buscar parqueaderos por ubicacion..."
+              placeholder="Buscar parqueaderos por ubicación..."
             />
           </label>
           <button className="small-primary" type="button" onClick={() => filteredLots[0] && onSelectLot(filteredLots[0].id)}>
             Buscar
           </button>
           <button className="small-primary register-button" type="button" onClick={onRegisterParking}>
-            Registrar mi Parqueadero
+            Registrar mi parqueadero
           </button>
         </div>
 
@@ -558,31 +555,31 @@ function HomePage({
       </section>
 
       <section className="why-section" aria-labelledby="why-title">
-        <h1 id="why-title">Por que elegir ParkNow?</h1>
+        <h1 id="why-title">¿Por qué elegir ParkNow?</h1>
         <span className="section-rule" />
         <div className="benefit-grid">
-          <Feature icon={<MapPin size={22} />} title="Ubicacion Estrategica">
+          <Feature icon={<MapPin size={22} />} title="Ubicación Estratégica">
             Encuentra espacios cerca de tu destino final, eliminando caminatas innecesarias.
           </Feature>
           <Feature icon={<Clock3 size={22} />} title="Ahorro de Tiempo">
-            Reserva tu espacio con antelacion y olvida las vueltas buscando un lugar libre.
+            Reserva tu espacio con antelación y olvida las vueltas buscando un lugar libre.
           </Feature>
           <Feature icon={<ShieldCheck size={22} />} title="Seguridad Garantizada">
-            Solo trabajamos con operadores verificados que garantizan el cuidado de tu vehiculo.
+            Solo trabajamos con operadores verificados que garantizan el cuidado de tu vehículo.
           </Feature>
         </div>
       </section>
 
       <section className="audience-grid" aria-label="Accesos principales">
-        <ActionPanel tone="green" icon={<Car size={28} />} title="Necesitas parquear?">
+        <ActionPanel tone="green" icon={<Car size={28} />} title="¿Necesitas parquear?">
           <p>Explora cientos de opciones en tiempo real y reserva tu cupo hoy mismo.</p>
           <button type="button" onClick={() => filteredLots[0] && onSelectLot(filteredLots[0].id)}>
             Busca tu lugar ahora
           </button>
         </ActionPanel>
-        <ActionPanel tone="blue" icon={<LayoutDashboard size={28} />} title="Eres dueno de uno?">
-          <p>Aumenta tu rentabilidad gestionando tus cupos a traves de nuestra plataforma.</p>
-          <button type="button" onClick={() => onShowAuth('register')}>
+        <ActionPanel tone="blue" icon={<LayoutDashboard size={28} />} title="¿Eres dueño de uno?">
+          <p>Aumenta tu rentabilidad gestionando tus cupos a través de nuestra plataforma.</p>
+          <button type="button" onClick={onRegisterParking}>
             Registra tu parqueadero
           </button>
         </ActionPanel>
@@ -653,13 +650,13 @@ function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
         <MetricCard label="Puestos disponibles" value={parkingLot.availableSpaces} detail="+3 libres" />
         <MetricCard label="Puestos ocupados" value={occupied} detail="En uso" danger />
         <MetricCard label="Capacidad total" value={parkingLot.totalSpaces} detail="Lugares" />
-        <MetricCard label="Nivel de ocupacion" value={`${parkingLot.occupancyPercentage}%`} progress={parkingLot.occupancyPercentage} />
+        <MetricCard label="Nivel de ocupación" value={`${parkingLot.occupancyPercentage}%`} progress={parkingLot.occupancyPercentage} />
       </section>
 
       <section className="availability-layout">
         <article className="occupancy-panel">
           <div className="panel-title">
-            <h2>Mapa de Ocupacion</h2>
+            <h2>Mapa de Ocupación</h2>
             <div className="legend">
               <span><i className="legend-dot available" />Libre</span>
               <span><i className="legend-dot occupied" />Ocupado</span>
@@ -685,17 +682,17 @@ function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
           </InfoCard>
 
           <div className="parking-photo-card">
-            <img className="parking-photo strategic-parking-photo" src={strategicParkingPhoto} alt="Parqueadero en ubicacion estrategica" />
+            <img className="parking-photo strategic-parking-photo" src={strategicParkingPhoto} alt="Parqueadero en ubicación estratégica" />
             <span>
               <MapPin size={16} aria-hidden="true" />
-              Ubicacion Estrategica
+              Ubicación Estratégica
             </span>
           </div>
 
           <div className="security-note">
             <Camera size={18} aria-hidden="true" />
             <div>
-              <strong>Camaras 24/7</strong>
+              <strong>Cámaras 24/7</strong>
               <p>Contamos con monitoreo de seguridad constante para tu tranquilidad.</p>
             </div>
           </div>
@@ -811,13 +808,13 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
         onSave();
       }}>
         <fieldset className="form-block form-block--wide">
-          <legend><Info size={17} aria-hidden="true" />Informacion general</legend>
+          <legend><Info size={17} aria-hidden="true" />Información general</legend>
           <div className="form-two">
             <TextField label="Nombre del parqueadero" value={form.name} onChange={(value) => onFormChange('name', value)} />
             <TextField label="Capacidad total (puestos)" type="number" value={form.capacity} onChange={(value) => onFormChange('capacity', value)} />
           </div>
-          <TextField label="Ubicacion" value={form.address} onChange={(value) => onFormChange('address', value)} />
-          <TextField label="Telefono" value={form.phone} onChange={(value) => onFormChange('phone', value)} />
+          <TextField label="Ubicación" value={form.address} onChange={(value) => onFormChange('address', value)} />
+          <TextField label="Teléfono" value={form.phone} onChange={(value) => onFormChange('phone', value)} />
           <TextField label="Latitud" placeholder="Ej: 1.2136" value={form.latitude} onChange={(value) => onFormChange('latitude', value)} />
           <TextField label="Longitud" placeholder="Ej: -77.2811" value={form.longitude} onChange={(value) => onFormChange('longitude', value)} />
         </fieldset>
@@ -837,8 +834,34 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
         <fieldset className="form-block form-block--wide">
           <legend><ImagePlus size={17} aria-hidden="true" />Imagen</legend>
           <div className="image-uploader">
-            <div className="parking-photo" />
-            <button type="button"><Edit3 size={14} aria-hidden="true" />Cambiar</button>
+            <input
+              accept="image/png,image/jpeg,image/webp"
+              id="parking-image-input"
+              style={{ display: 'none' }}
+              type="file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const previewUrl = URL.createObjectURL(file);
+                onFormChange('imagePreview', previewUrl);
+                // TODO: cuando haya base de datos, aquí se sube el archivo a Supabase Storage
+              }}
+            />
+            <div
+              className="parking-photo"
+              style={form.imagePreview ? {
+                backgroundImage: `url(${form.imagePreview})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              } : {}}
+            />
+            <button
+              type="button"
+              onClick={() => document.getElementById('parking-image-input').click()}
+            >
+              <Edit3 size={14} aria-hidden="true" />
+              {form.imagePreview ? 'Cambiar' : 'Añadir'}
+            </button>
           </div>
         </fieldset>
 
@@ -877,7 +900,7 @@ function SlotGrid({ onSelectSlot, readOnly = false, slots }) {
     <div className="slot-map" aria-label="Matriz de puestos">
       {rows.map((row, rowIndex) => (
         <div className="slot-section" key={rowIndex}>
-          {rows.length > 1 && <span className="slot-section-label">Seccion {String.fromCharCode(65 + rowIndex)}</span>}
+          {rows.length > 1 && <span className="slot-section-label">Sección {String.fromCharCode(65 + rowIndex)}</span>}
           <div className="slot-grid">
             {row.map((slot) => {
               const displayStatus = slot.status === 'available' ? 'available' : 'occupied';
@@ -925,11 +948,12 @@ function SlotStatusModal({ onClose, onUpdateSlotStatus, slot }) {
 function SuperAdminPage({
   activeTab,
   detailRequest,
+  isRefreshingRequests,
   requests,
   users,
   onBackToList,
   onDeleteRequest,
-  onRefresh,
+  onRefreshRequests,
   onSelectRequest,
   onSetTab,
   onSignOut,
@@ -954,14 +978,14 @@ function SuperAdminPage({
           </div>
           <div className="detail-card">
             <img className="detail-photo" src={parkingDetailPhoto} alt="Parqueadero" />
-            <DetailGroup icon={<UserRound size={17} />} title="Informacion del dueno">
+            <DetailGroup icon={<UserRound size={17} />} title="Información del dueño">
               <KeyValue label="Nombre" value={detailRequest.owner} />
-              <KeyValue label="Telefono" value={detailRequest.phone} />
+              <KeyValue label="Teléfono" value={detailRequest.phone} />
               <KeyValue label="Correo" value={detailRequest.email} />
             </DetailGroup>
             <DetailGroup icon={<MapPin size={17} />} title="Datos del sitio">
               <KeyValue label="Capacidad" value={detailRequest.capacity} />
-              <KeyValue label="Ubicacion exacta" value={`${detailRequest.address}, Gran Plaza Ipiales`} />
+              <KeyValue label="Ubicación exacta" value={`${detailRequest.address}, Gran Plaza Ipiales`} />
             </DetailGroup>
             <div className="detail-actions">
               <button className="approve-button" type="button" onClick={() => resolveRequest('aprobado')}>
@@ -986,15 +1010,16 @@ function SuperAdminPage({
         <div className="super-title">
           <h1>Aprobación de Parqueaderos</h1>
           <button className="super-logout-button" type="button" onClick={onSignOut}>
-            Cerrar sesion
+            Cerrar sesión
           </button>
         </div>
 
         {activeTab === 'requests' ? (
           <RequestsAdmin
+            isRefreshingRequests={isRefreshingRequests}
             requests={requests}
             onDeleteRequest={onDeleteRequest}
-            onRefresh={onRefresh}
+            onRefreshRequests={onRefreshRequests}
             onSelectRequest={onSelectRequest}
             onUpdateRequestStatus={onUpdateRequestStatus}
           />
@@ -1022,32 +1047,51 @@ function SuperSidebar({ activeTab, onSetTab }) {
   );
 }
 
-function RequestsAdmin({ requests, onDeleteRequest, onRefresh, onSelectRequest, onUpdateRequestStatus }) {
+function RequestsAdmin({
+  isRefreshingRequests,
+  requests,
+  onDeleteRequest,
+  onRefreshRequests,
+  onSelectRequest,
+  onUpdateRequestStatus,
+}) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const orderedRequests = useMemo(() => sortParkingRequests(requests), [requests]);
   const pendingCount = requests.filter((request) => request.status === 'pendiente').length;
+  const totalPages = Math.max(Math.ceil(orderedRequests.length / REQUESTS_PER_PAGE), 1);
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleRequests = orderedRequests.slice((safePage - 1) * REQUESTS_PER_PAGE, safePage * REQUESTS_PER_PAGE);
+
+  function goToPage(nextPage) {
+    setCurrentPage(Math.min(Math.max(nextPage, 1), totalPages));
+  }
 
   return (
     <>
       <article className="pending-card">
         <span>Total pendientes</span>
         <strong>{pendingCount}</strong>
-        <small>+3 hoy</small>
+        <small>{pendingCount === 1 ? '1 pendiente' : `${pendingCount} pendientes`}</small>
       </article>
 
       <section className="admin-table-card">
         <div className="table-toolbar">
           <h2>Solicitudes</h2>
-          <button type="button" onClick={onRefresh}><RefreshCw size={16} aria-hidden="true" />Actualizar</button>
+          <button type="button" onClick={onRefreshRequests} disabled={isRefreshingRequests}>
+            <RefreshCw size={16} aria-hidden="true" />
+            Actualizar
+          </button>
         </div>
         <div className="admin-table" role="table" aria-label="Solicitudes de parqueaderos">
           <div className="admin-row admin-row--head" role="row">
             <span>Nombre del parqueadero</span>
-            <span>Direccion</span>
+            <span>Dirección</span>
             <span>Horario</span>
             <span>Estado</span>
             <span>Fecha</span>
             <span>Acciones</span>
           </div>
-          {requests.map((request) => (
+          {visibleRequests.map((request) => (
             <div className="admin-row" role="row" key={request.id}>
               <strong>{request.name}</strong>
               <span>{request.address}</span>
@@ -1075,23 +1119,38 @@ function RequestsAdmin({ requests, onDeleteRequest, onRefresh, onSelectRequest, 
             </div>
           ))}
         </div>
-        <div className="pager"><ChevronLeft size={16} /><strong>1</strong><span>2</span><ChevronRight size={16} /></div>
+        <div className="pager" aria-label="Paginación de solicitudes">
+          <button type="button" onClick={() => goToPage(safePage - 1)} disabled={safePage === 1} aria-label="Página anterior">
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
+          {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+            <button
+              className={safePage === page ? 'active' : ''}
+              type="button"
+              key={page}
+              onClick={() => goToPage(page)}
+              aria-label={`Página ${page}`}
+              aria-current={safePage === page ? 'page' : undefined}
+            >
+              {page}
+            </button>
+          ))}
+          <button type="button" onClick={() => goToPage(safePage + 1)} disabled={safePage === totalPages} aria-label="Página siguiente">
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
       </section>
     </>
   );
 }
 
-function UsersAdmin({ users = demoUsers }) {
-  const usersPerPage = 2;
+function UsersAdmin({ users }) {
+  const usersPerPage = USERS_PER_PAGE;
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleDateEmail, setVisibleDateEmail] = useState(null);
-  const totalPages = Math.max(1, Math.ceil(users.length / usersPerPage));
-  const pageUsers = users.slice((currentPage - 1) * usersPerPage, currentPage * usersPerPage);
-
-  useEffect(() => {
-    setCurrentPage(1);
-    setVisibleDateEmail(null);
-  }, [users]);
+  const totalPages = Math.max(Math.ceil(users.length / usersPerPage), 1);
+  const safePage = Math.min(currentPage, totalPages);
+  const pageUsers = users.slice((safePage - 1) * usersPerPage, safePage * usersPerPage);
 
   function goToPage(nextPage) {
     setCurrentPage(Math.min(Math.max(nextPage, 1), totalPages));
@@ -1108,7 +1167,7 @@ function UsersAdmin({ users = demoUsers }) {
         </div>
       </div>
       <div className="users-table">
-        <div className="users-row users-row--head"><span>Nombre de usuario</span><span>Correo electronico</span><span /></div>
+        <div className="users-row users-row--head"><span>Nombre de usuario</span><span>Correo electrónico</span><span /></div>
         {pageUsers.map((user) => (
           <div className="users-row" key={user.email}>
             <span><UserRound size={17} aria-hidden="true" />{user.name}</span>
@@ -1127,23 +1186,23 @@ function UsersAdmin({ users = demoUsers }) {
           </div>
         ))}
       </div>
-      <div className="pager users-pager" aria-label="Paginacion de usuarios">
-        <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Pagina anterior">
+      <div className="pager users-pager" aria-label="Paginación de usuarios">
+        <button type="button" onClick={() => goToPage(safePage - 1)} disabled={safePage === 1} aria-label="Página anterior">
           <ChevronLeft size={16} aria-hidden="true" />
         </button>
         {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
           <button
-            className={currentPage === page ? 'active' : ''}
+            className={safePage === page ? 'active' : ''}
             type="button"
             key={page}
             onClick={() => goToPage(page)}
-            aria-label={`Pagina ${page}`}
-            aria-current={currentPage === page ? 'page' : undefined}
+            aria-label={`Página ${page}`}
+            aria-current={safePage === page ? 'page' : undefined}
           >
             {page}
           </button>
         ))}
-        <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage === totalPages} aria-label="Pagina siguiente">
+        <button type="button" onClick={() => goToPage(safePage + 1)} disabled={safePage === totalPages} aria-label="Página siguiente">
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       </div>
@@ -1228,9 +1287,39 @@ function SiteFooter() {
       <BrandLogo compact />
       <p>2026 ParkNow. Todos los derechos reservados</p>
       <p>Diseño y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
-      <p>Contactanos: 3147799126</p>
+      <p>Contáctanos: 3147799126</p>
     </footer>
   );
+}
+
+function sortParkingRequests(requests) {
+  return [...requests].sort((firstRequest, secondRequest) => {
+    const statusDifference =
+      getRequestStatusRank(firstRequest.status) - getRequestStatusRank(secondRequest.status);
+
+    if (statusDifference !== 0) return statusDifference;
+
+    return getRequestTimestamp(firstRequest) - getRequestTimestamp(secondRequest);
+  });
+}
+
+function upsertRequest(requests, nextRequest) {
+  const exists = requests.some((request) => request.id === nextRequest.id);
+
+  if (exists) {
+    return requests.map((request) => (request.id === nextRequest.id ? { ...request, ...nextRequest } : request));
+  }
+
+  return [nextRequest, ...requests];
+}
+
+function getRequestStatusRank(status) {
+  return requestStatusOrder[status] ?? requestStatusOrder.aprobado;
+}
+
+function getRequestTimestamp(request) {
+  const parsedDate = Date.parse(request.createdAt ?? request.updatedAt ?? request.date);
+  return Number.isNaN(parsedDate) ? 0 : parsedDate;
 }
 
 function filterParkingLots(parkingLots, query) {
