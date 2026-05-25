@@ -70,6 +70,7 @@ const initialParkingForm = {
   carRate: '$ 5.000',
   opening: '07:00 AM',
   closing: '10:00 PM',
+  imagePreview: null, 
 };
 
 const initialRequests = [];
@@ -659,8 +660,34 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
         <fieldset className="form-block form-block--wide">
           <legend><ImagePlus size={17} aria-hidden="true" />Imagen</legend>
           <div className="image-uploader">
-            <div className="parking-photo" />
-            <button type="button"><Edit3 size={14} aria-hidden="true" />Cambiar</button>
+            <input
+              accept="image/png,image/jpeg,image/webp"
+              id="parking-image-input"
+              style={{ display: 'none' }}
+              type="file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const previewUrl = URL.createObjectURL(file);
+                onFormChange('imagePreview', previewUrl);
+                // TODO: cuando haya base de datos, aquí se sube el archivo a Supabase Storage
+              }}
+            />
+            <div
+              className="parking-photo"
+              style={form.imagePreview ? {
+                backgroundImage: `url(${form.imagePreview})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              } : {}}
+            />
+            <button
+              type="button"
+              onClick={() => document.getElementById('parking-image-input').click()}
+            >
+              <Edit3 size={14} aria-hidden="true" />
+              {form.imagePreview ? 'Cambiar' : 'Añadir'}
+            </button>
           </div>
         </fieldset>
 
