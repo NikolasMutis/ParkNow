@@ -1319,6 +1319,10 @@ button:disabled {
   font-weight: 750;
 }
 
+.table-toolbar button:disabled {
+  opacity: 0.64;
+}
+
 .admin-row {
   display: grid;
   grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 0.9fr) 100px 105px 100px 150px;
@@ -1400,20 +1404,33 @@ button:disabled {
 }
 
 .pager strong,
-.pager span {
+.pager span,
+.pager button {
   display: grid;
   width: 36px;
   height: 36px;
   place-items: center;
+  border: 1px solid #d9e2e4;
   border-radius: 8px;
+  background: #ffffff;
+  color: #2f3b43;
+  font-weight: 800;
+}
+
+.pager strong,
+.pager button.active {
+  border-color: #346f51;
   background: #346f51;
   color: #ffffff;
 }
 
 .pager span {
-  border: 1px solid #d9e2e4;
   background: #ffffff;
   color: #2f3b43;
+}
+
+.pager button:disabled {
+  opacity: 0.42;
 }
 
 .users-card {

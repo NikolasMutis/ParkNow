@@ -27,9 +27,9 @@ const initialForm = {
 };
 
 const modeLabels = {
-  login: 'Iniciar sesion',
+  login: 'Iniciar sesión',
   register: 'Registro de Administrador',
-  recovery: 'Recuperar contrasena',
+  recovery: 'Recuperar contraseña',
 };
 
 const superAdminCredentials = {
@@ -37,7 +37,7 @@ const superAdminCredentials = {
   password: 'Superadmin123',
 };
 
-function AuthPanel({ initialMode = 'login', onClose, onSuperAdminLogin }) {
+function AuthPanel({ initialMode = 'login', onAdministratorLogin, onClose, onSuperAdminLogin }) {
   const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState('');
@@ -76,35 +76,42 @@ function AuthPanel({ initialMode = 'login', onClose, onSuperAdminLogin }) {
     event.preventDefault();
     setMessage('');
 
-    if (!isSupabaseConfigured) {
-      setMessage('Configura Supabase en .env para activar este flujo.');
-      return;
-    }
-
     if (mode !== 'recovery' && !isValidPassword(form.password)) {
-      setMessage('La contrasena debe tener minimo 8 caracteres y una mayuscula.');
+      setMessage('La contraseña debe tener mínimo 8 caracteres y una mayúscula.');
       return;
     }
 
     if (mode === 'register' && form.password !== form.confirmPassword) {
-      setMessage('La confirmacion de contrasena no coincide.');
+      setMessage('La confirmación de contraseña no coincide.');
+      return;
+    }
+
+    if (!isSupabaseConfigured) {
+      if (mode === 'login') {
+        setMessage('Sesión iniciada localmente.');
+        onAdministratorLogin?.({ user: { email: form.email } });
+        return;
+      }
+
+      setMessage('Configura Supabase en .env para activar este flujo.');
       return;
     }
 
     try {
       if (mode === 'login') {
-        await signInAdministrator(form.email, form.password);
-        setMessage('Sesion iniciada correctamente.');
+        const data = await signInAdministrator(form.email, form.password);
+        setMessage('Sesión iniciada correctamente.');
+        onAdministratorLogin?.(data);
       }
 
       if (mode === 'register') {
         await registerAdministrator(form);
-        setMessage('Registro creado. Revisa el correo de confirmacion si Supabase lo solicita.');
+        setMessage('Registro creado. Revisa el correo de confirmación si Supabase lo solicita.');
       }
 
       if (mode === 'recovery') {
         await requestPasswordReset(form.email);
-        setMessage('Enlace de recuperacion enviado al correo registrado.');
+        setMessage('Enlace de recuperación enviado al correo registrado.');
       }
     } catch (error) {
       setMessage(error.message);
@@ -127,7 +134,7 @@ function AuthPanel({ initialMode = 'login', onClose, onSuperAdminLogin }) {
         </button>
       </header>
 
-      <main className={`auth-main auth-main--${mode}`} aria-label="Autenticacion ParkNow">
+      <main className={`auth-main auth-main--${mode}`} aria-label="Autenticación ParkNow">
         {mode === 'login' && <BrandShowcase />}
 
         <section className={`auth-card auth-card--${mode}`} aria-labelledby="auth-title">
@@ -207,7 +214,7 @@ function LoginForm({
           </span>
         </FieldShell>
 
-        <FieldShell label="Contrasena" htmlFor="login-password">
+        <FieldShell label="Contraseña" htmlFor="login-password">
           <span className="input-control">
             <LockKeyhole size={18} aria-hidden="true" />
             <input
@@ -222,7 +229,7 @@ function LoginForm({
             <button
               className="field-icon-button"
               type="button"
-              aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
               onClick={onTogglePassword}
             >
               {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
@@ -310,7 +317,7 @@ function RegisterForm({
               </span>
             </FieldShell>
 
-            <FieldShell label="Correo Electronico" htmlFor="register-email">
+            <FieldShell label="Correo Electrónico" htmlFor="register-email">
               <span className="input-control">
                 <Mail size={17} aria-hidden="true" />
                 <input
@@ -324,7 +331,7 @@ function RegisterForm({
               </span>
             </FieldShell>
 
-            <FieldShell label="Telefono" htmlFor="phone">
+            <FieldShell label="Teléfono" htmlFor="phone">
               <span className="input-control">
                 <Phone size={17} aria-hidden="true" />
                 <input
@@ -356,7 +363,7 @@ function RegisterForm({
               </span>
             </FieldShell>
 
-            <FieldShell label="Contrasena" htmlFor="register-password">
+            <FieldShell label="Contraseña" htmlFor="register-password">
               <span className="input-control">
                 <KeyRound size={17} aria-hidden="true" />
                 <input
@@ -371,16 +378,16 @@ function RegisterForm({
                 <button
                   className="field-icon-button"
                   type="button"
-                  aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   onClick={onTogglePassword}
                 >
                   {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
                 </button>
               </span>
-              <span className="password-rule">Requisito: min. 8 caracteres, 1 mayuscula</span>
+              <span className="password-rule">Requisito: min. 8 caracteres, 1 mayúscula</span>
             </FieldShell>
 
-            <FieldShell label="Confirmar Contrasena" htmlFor="confirm-password">
+            <FieldShell label="Confirmar Contraseña" htmlFor="confirm-password">
               <span className="input-control">
                 <ShieldCheck size={17} aria-hidden="true" />
                 <input
@@ -395,7 +402,7 @@ function RegisterForm({
                 <button
                   className="field-icon-button"
                   type="button"
-                  aria-label={showConfirmPassword ? 'Ocultar confirmacion' : 'Mostrar confirmacion'}
+                  aria-label={showConfirmPassword ? 'Ocultar confirmación' : 'Mostrar confirmación'}
                   onClick={onToggleConfirmPassword}
                 >
                   {showConfirmPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
@@ -417,7 +424,7 @@ function RegisterForm({
       <p className="mode-switch mode-switch--small">
         Ya tienes una cuenta?
         <button type="button" onClick={() => onModeChange('login')}>
-          Inicia sesion aqui
+          Inicia sesión aquí
         </button>
       </p>
 
@@ -439,7 +446,7 @@ function RecoveryForm({ form, message, onFieldChange, onModeChange, onSubmit }) 
       </div>
 
       <form className="auth-form auth-form--login" onSubmit={onSubmit}>
-        <FieldShell label="Correo electronico" htmlFor="recovery-email">
+        <FieldShell label="Correo electrónico" htmlFor="recovery-email">
           <span className="input-control">
             <Mail size={18} aria-hidden="true" />
             <input
@@ -462,7 +469,7 @@ function RecoveryForm({ form, message, onFieldChange, onModeChange, onSubmit }) 
       <p className="mode-switch">
         Recordaste tus datos?
         <button type="button" onClick={() => onModeChange('login')}>
-          Inicia sesion
+          Inicia sesión
         </button>
       </p>
 
@@ -498,7 +505,7 @@ function SecurityBlock({ compact = false }) {
       <div className="security-block security-block--compact">
         <span className="security-heading">
           <ShieldCheck size={15} aria-hidden="true" />
-          <strong>Conexion segura SSL</strong>
+          <strong>Conexión segura SSL</strong>
         </span>
         <small>Tus datos están protegidos bajo nuestra política de Privacidad y estándares internacionales de protección de datos.</small>
       </div>
@@ -508,7 +515,7 @@ function SecurityBlock({ compact = false }) {
   return (
     <div className="security-block">
       <ShieldCheck size={18} aria-hidden="true" />
-      <span>Tu contrasena sera almacenada de forma cifrada mediante protocolos de seguridad avanzados.</span>
+      <span>Tu contraseña será almacenada de forma cifrada mediante protocolos de seguridad avanzados.</span>
     </div>
   );
 }
@@ -527,7 +534,7 @@ function AuthFooter() {
       <BrandLogo compact />
       <p>2026 ParkNow. Todos los derechos reservados</p>
       <p>Diseño y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
-      <p>Contactanos: 3147799126</p>
+      <p>Contáctanos: 3147799126</p>
     </footer>
   );
 }

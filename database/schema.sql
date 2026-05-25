@@ -5,6 +5,7 @@ create type public.approval_status as enum ('pendiente', 'aprobado', 'rechazado'
 
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
+  email text unique,
   first_name text not null,
   last_name text not null,
   username text not null unique,
@@ -83,9 +84,10 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, first_name, last_name, username, phone, role)
+  insert into public.profiles (id, email, first_name, last_name, username, phone, role)
   values (
     new.id,
+    new.email,
     coalesce(new.raw_user_meta_data ->> 'first_name', 'Administrador'),
     coalesce(new.raw_user_meta_data ->> 'last_name', 'ParkNow'),
     coalesce(new.raw_user_meta_data ->> 'username', split_part(new.email, '@', 1)),
@@ -169,4 +171,6 @@ with check (
 
 create index parking_lots_owner_id_idx on public.parking_lots(owner_id);
 create index parking_lots_approval_active_idx on public.parking_lots(approval_status, is_active);
+create index parking_lots_approval_created_idx on public.parking_lots(approval_status, created_at);
+create index profiles_created_at_idx on public.profiles(created_at desc);
 create index availability_history_parking_lot_created_idx on public.availability_history(parking_lot_id, created_at desc);
