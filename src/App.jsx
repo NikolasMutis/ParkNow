@@ -64,16 +64,16 @@ const mapPositions = [
 const initialSlots = createSlots(15, new Set([8]));
 
 const initialParkingForm = {
-  name: 'Central Station Parking',
-  capacity: 15,
-  address: 'Calle 45 #12-12, Sector Centro',
-  phone: '+57 300 000 0000',
+  name:'',
+  capacity: '',
+  address: '',
+  phone: '',
   latitude: '',
   longitude: '',
-  motoRate: '$ 3.000',
-  carRate: '$ 5.000',
-  opening: '07:00 AM',
-  closing: '10:00 PM',
+  motoRate: '',
+  carRate: '',
+  opening: '',
+  closing: '',
   imagePreview: null, 
 };
 
@@ -308,6 +308,12 @@ function App() {
   }
 
   async function handleSaveParkingLot() {
+    const { name, address, phone, capacity, motoRate, carRate, opening, closing } = parkingForm;
+    if (!name || !address || !phone || !capacity || !motoRate || !carRate || !opening || !closing) {
+      window.alert('Por favor completa todos los campos obligatorios antes de guardar.');
+      return;
+    }
+
     try {
       const savedParkingLot = await upsertParkingLot({
         ...parkingForm,
@@ -455,6 +461,7 @@ function App() {
           onSelectSlot={setSelectedSlot}
           onUpdateSlotStatus={updateSlotStatus}
           onCloseSlotModal={() => setSelectedSlot(null)}
+          onGoHome={() => setView('home')}
         />
       )}
 
@@ -731,13 +738,22 @@ function ParkingManagementPage({
   onCancel,
   onEdit,
   onFormChange,
+  onGoHome,
   onSave,
   onSelectSlot,
   onUpdateSlotStatus,
   onCloseSlotModal,
 }) {
   if (mode === 'edit' || mode === 'register') {
-    return <ParkingForm form={form} mode={mode} onCancel={onCancel} onFormChange={onFormChange} onSave={onSave} />;
+    return (
+      <ParkingForm
+        form={form}
+        mode={mode}
+        onCancel={mode === 'register' ? onGoHome : onCancel}
+        onFormChange={onFormChange}
+        onSave={onSave}
+      />
+    );
   }
 
   return (
