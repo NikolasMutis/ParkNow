@@ -276,7 +276,7 @@ function App() {
 
   async function handleRegisterParkingAccess() {
     if (!currentProfile) {
-      showAuth('register', 'parking-registration');
+      showAuth('login', 'parking-registration');
       return;
     }
 

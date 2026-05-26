@@ -111,6 +111,11 @@ function AuthPanel({ initialMode = 'login', onAuthSuccess, onClose, onSuperAdmin
       return;
     }
 
+    if (mode === 'register' && !/^[\+]?[0-9\s]{7,15}$/.test(form.phone)) {
+      setMessage('El teléfono solo debe contener números y tener entre 7 y 15 dígitos.');
+      return;
+    }
+
     if (!isSupabaseConfigured) {
       if (mode === 'login') {
         setMessage('Sesión iniciada localmente.');
@@ -368,8 +373,13 @@ function RegisterForm({
                   id="phone"
                   type="tel"
                   value={form.phone}
-                  onChange={(event) => onFieldChange('phone', event.target.value)}
-                  placeholder="+34 600 000 000"
+                  onChange={(event) => {
+                    const onlyNumbers = event.target.value.replace(/[^0-9+\s]/g, '');
+                    onFieldChange('phone', onlyNumbers);
+                  }}
+                  placeholder="+57 300 000 0000"
+                  pattern="[\+]?[0-9\s]{7,15}"
+                  maxLength={15}
                   required
                 />
               </span>
@@ -563,7 +573,7 @@ function AuthFooter() {
     <footer className="auth-footer">
       <BrandLogo compact />
       <p>2026 ParkNow. Todos los derechos reservados</p>
-      <p>Diseño y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
+      <p>Diseño y desarrollo: RosaMaria Muñoz, Damarys Revelo, Erika Pinchao, Jonathan Ordoñez, Nikolas Mutis</p>
       <p>Contáctanos: 3147799126</p>
     </footer>
   );
