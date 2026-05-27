@@ -1,5 +1,6 @@
 import { mockParkingLots } from '../data/mockParkingLots.js';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js';
+import { sanitizeRegistrationForm, validateAdminRegistration } from '../utils/adminRegistrationValidation.js';
 
 export async function getPublicParkingLots() {
   if (!isSupabaseConfigured) return mockParkingLots;
@@ -62,15 +63,24 @@ export async function signOutAdministrator() {
 export async function registerAdministrator(form) {
   ensureSupabase();
 
+  const availability = await checkAdministratorRegistrationAvailability(form.email, form.username);
+  const validation = validateAdminRegistration(form, availability);
+  if (!validation.isValid) {
+    const firstError = Object.values(validation.errors).find(Boolean);
+    throw new Error(firstError || 'Revisa los datos del formulario.');
+  }
+
+  const sanitizedForm = validation.sanitizedForm;
+
   const { data, error } = await supabase.auth.signUp({
-    email: form.email,
-    password: form.password,
+    email: sanitizedForm.email,
+    password: sanitizedForm.password,
     options: {
       data: {
-        first_name: form.firstName,
-        last_name: form.lastName,
-        username: form.username,
-        phone: form.phone,
+        first_name: sanitizedForm.firstName,
+        last_name: sanitizedForm.lastName,
+        username: sanitizedForm.username,
+        phone: sanitizedForm.phone,
         role: 'administrador',
       },
     },
@@ -78,6 +88,31 @@ export async function registerAdministrator(form) {
 
   if (error) throw error;
   return data;
+}
+
+export async function checkAdministratorRegistrationAvailability(email, username) {
+  if (!isSupabaseConfigured) return {};
+
+  const sanitizedForm = sanitizeRegistrationForm({ email, username });
+
+  try {
+    const { data, error } = await supabase.rpc('verificar_disponibilidad_registro_admin', {
+      correo_consulta: sanitizedForm.email,
+      usuario_consulta: sanitizedForm.username,
+    });
+
+    if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+
+    return {
+      email: result?.correo_disponible === false ? 'taken' : 'available',
+      username: result?.usuario_disponible === false ? 'taken' : 'available',
+    };
+  } catch (error) {
+    console.warn('No se pudo verificar disponibilidad en Supabase.', error);
+    return {};
+  }
 }
 
 export async function signOutCurrentUser() {
