@@ -242,11 +242,12 @@ function App() {
     }
 
     if (authRedirect === 'parking-registration') {
-      setAdminMode('register');
-      setView('parking');
       setAuthRedirect(null);
+      await loadAdminParkingData(true);
       return;
     }
+
+    await loadAdminParkingData(true);
 
     await loadAdminParkingData(true);
     setAuthRedirect(null);
