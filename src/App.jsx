@@ -1030,7 +1030,7 @@ function SuperAdminPage({
             </DetailGroup>
             <DetailGroup icon={<MapPin size={17} />} title="Datos del sitio">
               <KeyValue label="Capacidad" value={detailRequest.capacity} />
-              <KeyValue label="Ubicación exacta" value={`${detailRequest.address}, Gran Plaza Ipiales`} />
+              <KeyValue label="Ubicación exacta" value={detailRequest.address} />
             </DetailGroup>
             <div className="detail-actions">
               <button className="approve-button" type="button" onClick={() => resolveRequest('aprobado')}>
