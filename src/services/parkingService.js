@@ -409,6 +409,7 @@ function toSupabaseParkingLot(form, ownerId) {
     capacidad_total: Number.isFinite(totalSpaces) ? totalSpaces : 1,
     espacios_disponibles: Number.isFinite(availableSpaces) ? availableSpaces : 0,
     activo: form.isActive ?? true,
+    imagen_url: form.imageUrl || null,
   };
 
   if (form.id && !String(form.id).startsWith('demo')) {

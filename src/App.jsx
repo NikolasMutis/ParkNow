@@ -75,6 +75,7 @@ const initialParkingForm = {
   opening: '',
   closing: '',
   imagePreview: null, 
+  imageUrl:'',
 };
 
 const initialRequests = [];
@@ -241,11 +242,12 @@ function App() {
     }
 
     if (authRedirect === 'parking-registration') {
-      setAdminMode('register');
-      setView('parking');
       setAuthRedirect(null);
+      await loadAdminParkingData(true);
       return;
     }
+
+    await loadAdminParkingData(true);
 
     await loadAdminParkingData(true);
     setAuthRedirect(null);
@@ -860,24 +862,48 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
                 if (!file) return;
                 const previewUrl = URL.createObjectURL(file);
                 onFormChange('imagePreview', previewUrl);
+                onFormChange('imageUrl', null);
                 // TODO: cuando haya base de datos, aquí se sube el archivo a Supabase Storage
               }}
             />
             <div
               className="parking-photo"
-              style={form.imagePreview ? {
+              style={form.imageUrl ? {
+                backgroundImage: `url(${form.imageUrl})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              } : form.imagePreview ? {
                 backgroundImage: `url(${form.imagePreview})`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
               } : {}}
             />
-            <button
-              type="button"
-              onClick={() => document.getElementById('parking-image-input').click()}
-            >
-              <Edit3 size={14} aria-hidden="true" />
-              {form.imagePreview ? 'Cambiar' : 'Añadir'}
-            </button>
+            <div className="image-upload-actions">
+              <button
+                type="button"
+                onClick={() => document.getElementById('parking-image-input').click()}
+              >
+                <Edit3 size={14} aria-hidden="true" />
+                Subir desde PC
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const url = window.prompt('Pega la URL de la imagen:');
+                  if (!url) return;
+                  onFormChange('imageUrl', url.trim());
+                  onFormChange('imagePreview', null);
+                }}
+              >
+                <ImagePlus size={14} aria-hidden="true" />
+                Pegar URL
+              </button>
+            </div>
+            {(form.imagePreview || form.imageUrl) && (
+              <small className="image-source-label">
+                {form.imagePreview ? '📁 Imagen desde PC (previsualización local)' : '🔗 Imagen desde URL'}
+              </small>
+            )}
           </div>
         </fieldset>
 
@@ -993,7 +1019,11 @@ function SuperAdminPage({
             </button>
           </div>
           <div className="detail-card">
-            <img className="detail-photo" src={parkingDetailPhoto} alt="Parqueadero" />
+            {detailRequest.imageUrl ? (
+              <img className="detail-photo" src={detailRequest.imageUrl} alt="Foto del parqueadero" />
+            ) : (
+              <img className="detail-photo" src={parkingDetailPhoto} alt="Parqueadero" />
+            )}
             <DetailGroup icon={<UserRound size={17} />} title="Información del dueño">
               <KeyValue label="Nombre" value={detailRequest.owner} />
               <KeyValue label="Teléfono" value={detailRequest.phone} />
@@ -1366,6 +1396,8 @@ function toParkingForm(parkingLot) {
     rates: parkingLot.rates ?? '',
     approvalStatus: parkingLot.approvalStatus ?? 'pendiente',
     isActive: parkingLot.isActive ?? true,
+    imageUrl: parkingLot.imageUrl ?? '',        
+    imagePreview: null,   
   };
 }
 
