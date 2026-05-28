@@ -43,7 +43,7 @@ import {
 } from './services/parkingService.js';
 import { getStatusMeta, normalizeParkingLot } from './utils/availability.js';
 
-const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Parqueaderos&ll=0.8236977,-77.636402&z=17&output=embed';
+const googleMapsEmbedUrl = 'https://www.google.com/maps?q=parqueaderos+ipiales&ll=0.8249838,-77.6379561&z=16&hl=es-ES&output=embed';
 const REQUESTS_PER_PAGE = 3;
 const USERS_PER_PAGE = 3;
 const requestStatusOrder = {
