@@ -25,6 +25,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import BrandLogo from './components/BrandLogo.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
+import ParkingLocationPicker from './components/ParkingLocationPicker.jsx';
 import parkingDetailPhoto from './assets/parqueadero.jpg';
 import strategicParkingPhoto from '../Diseño/Parqueaderos/parqueadero 1.png';
 import { mockParkingLots } from './data/mockParkingLots.js';
@@ -309,6 +310,14 @@ function App() {
     setParkingForm((currentForm) => ({ ...currentForm, [field]: value }));
   }
 
+  function updateParkingLocation(latitude, longitude) {
+    setParkingForm((currentForm) => ({
+      ...currentForm,
+      latitude,
+      longitude,
+    }));
+  }
+
   async function handleSaveParkingLot() {
     const { name, address, phone, capacity, motoRate, carRate, opening, closing } = parkingForm;
     if (!name || !address || !phone || !capacity || !motoRate || !carRate || !opening || !closing) {
@@ -459,6 +468,7 @@ function App() {
           onEdit={() => setAdminMode('edit')}
           onCancel={() => setAdminMode('overview')}
           onFormChange={updateParkingForm}
+          onLocationChange={updateParkingLocation}
           onSave={handleSaveParkingLot}
           onSelectSlot={setSelectedSlot}
           onUpdateSlotStatus={updateSlotStatus}
@@ -740,6 +750,7 @@ function ParkingManagementPage({
   onCancel,
   onEdit,
   onFormChange,
+  onLocationChange,
   onGoHome,
   onSave,
   onSelectSlot,
@@ -753,6 +764,7 @@ function ParkingManagementPage({
         mode={mode}
         onCancel={mode === 'register' ? onGoHome : onCancel}
         onFormChange={onFormChange}
+        onLocationChange={onLocationChange}
         onSave={onSave}
       />
     );
@@ -811,7 +823,7 @@ function ParkingManagementPage({
   );
 }
 
-function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
+function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onSave }) {
   return (
     <main className="parking-form-page">
       <section className="form-title-row">
@@ -833,8 +845,11 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
           </div>
           <TextField label="Ubicación" value={form.address} onChange={(value) => onFormChange('address', value)} />
           <TextField label="Teléfono" value={form.phone} onChange={(value) => onFormChange('phone', value)} />
-          <TextField label="Latitud" placeholder="Ej: 1.2136" value={form.latitude} onChange={(value) => onFormChange('latitude', value)} />
-          <TextField label="Longitud" placeholder="Ej: -77.2811" value={form.longitude} onChange={(value) => onFormChange('longitude', value)} />
+          <ParkingLocationPicker
+            latitude={form.latitude}
+            longitude={form.longitude}
+            onChange={onLocationChange}
+          />
         </fieldset>
 
         <fieldset className="form-block">

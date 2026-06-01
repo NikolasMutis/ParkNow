@@ -1037,6 +1037,56 @@ button:disabled {
   box-shadow: 0 0 0 3px rgba(52, 111, 81, 0.12);
 }
 
+.location-picker {
+  display: grid;
+  gap: 12px;
+}
+
+.location-picker__hint {
+  margin: 0;
+  border-radius: 7px;
+  background: #eef8f2;
+  color: #2d5548;
+  padding: 12px 14px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.location-picker__map {
+  width: 100%;
+  height: 320px;
+  overflow: hidden;
+  border: 1px solid #cfdadd;
+  border-radius: 8px;
+  background: #e8f1f6;
+}
+
+.location-picker__coords {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.location-picker__coords span {
+  display: grid;
+  gap: 3px;
+  border: 1px solid #dce6e1;
+  border-radius: 7px;
+  background: #f7faf9;
+  color: #53616b;
+  padding: 10px 12px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.location-picker__coords strong {
+  color: #20242b;
+  font-size: 13px;
+  text-transform: none;
+}
+
 .image-uploader {
   position: relative;
   overflow: hidden;
@@ -2376,7 +2426,8 @@ button:disabled {
   .benefit-grid,
   .counter-grid,
   .parking-info-grid,
-  .form-two {
+  .form-two,
+  .location-picker__coords {
     grid-template-columns: 1fr;
   }
 
