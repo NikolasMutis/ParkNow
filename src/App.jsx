@@ -319,9 +319,13 @@ function App() {
   }
 
   async function handleSaveParkingLot() {
-    const { name, address, phone, capacity, motoRate, carRate, opening, closing } = parkingForm;
+    const { name, address, phone, capacity, motoRate, carRate, opening, closing, imageUrl, imagePreview } = parkingForm;
     if (!name || !address || !phone || !capacity || !motoRate || !carRate || !opening || !closing) {
       window.alert('Por favor completa todos los campos obligatorios antes de guardar.');
+      return;
+    }
+    if (!imageUrl && !imagePreview) {
+      window.alert('Por favor agrega una foto del parqueadero antes de guardar.');
       return;
     }
 
@@ -440,6 +444,7 @@ function App() {
       {view === 'home' && (
         <HomePage
           filteredLots={filteredLots}
+          isLoggedIn={Boolean(currentProfile)}
           query={query}
           onQueryChange={setQuery}
           onRegisterParking={handleRegisterParkingAccess}
@@ -543,6 +548,7 @@ function SiteHeader({ currentView, isLoggedIn, onNavigate, onShowAuth, onSignOut
 
 function HomePage({
   filteredLots,
+  isLoggedIn,
   query,
   onQueryChange,
   onRegisterParking,
@@ -566,7 +572,7 @@ function HomePage({
             Buscar
           </button>
           <button className="small-primary register-button" type="button" onClick={onRegisterParking}>
-            Registrar mi parqueadero
+            {isLoggedIn ? 'Mi parqueadero' : 'Registrar mi parqueadero'}
           </button>
         </div>
 
@@ -599,7 +605,7 @@ function HomePage({
         <ActionPanel tone="blue" icon={<LayoutDashboard size={28} />} title="¿Eres dueño de uno?">
           <p>Aumenta tu rentabilidad gestionando tus cupos a través de nuestra plataforma.</p>
           <button type="button" onClick={onRegisterParking}>
-            Registra tu parqueadero
+            {isLoggedIn ? 'Mi parqueadero' : 'Registra tu parqueadero'}
           </button>
         </ActionPanel>
       </section>
@@ -840,11 +846,19 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
         <fieldset className="form-block form-block--wide">
           <legend><Info size={17} aria-hidden="true" />Información general</legend>
           <div className="form-two">
-            <TextField label="Nombre del parqueadero" value={form.name} onChange={(value) => onFormChange('name', value)} />
+            <TextField label="Nombre del parqueadero" value={form.name} maxLength={100} onChange={(value) => onFormChange('name', value)} />
             <TextField label="Capacidad total (puestos)" type="number" value={form.capacity} onChange={(value) => onFormChange('capacity', value)} />
           </div>
-          <TextField label="Ubicación" value={form.address} onChange={(value) => onFormChange('address', value)} />
-          <TextField label="Teléfono" value={form.phone} onChange={(value) => onFormChange('phone', value)} />
+          <TextField label="Dirección" value={form.address} maxLength={150} onChange={(value) => onFormChange('address', value)} />
+          <TextField
+            label="Teléfono"
+            value={form.phone}
+            maxLength={10}
+            onChange={(value) => {
+              const onlyNumbers = value.replace(/\D/g, '');
+              onFormChange('phone', onlyNumbers);
+            }}
+          />
           <ParkingLocationPicker
             latitude={form.latitude}
             longitude={form.longitude}
@@ -931,11 +945,11 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
   );
 }
 
-function TextField({ label, onChange, placeholder = '',  type = 'text', value }) {
+function TextField({ label, onChange, maxLength, placeholder = '', type = 'text', value }) {
   return (
     <label className="text-field">
       <span>{label}</span>
-      <input type={type} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <input type={type} value={value} placeholder={placeholder} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }
@@ -1493,7 +1507,7 @@ function getSlotStats(slots) {
 function clampCapacity(value) {
   const parsedValue = Number(value);
   if (!Number.isFinite(parsedValue)) return 1;
-  return Math.min(Math.max(Math.round(parsedValue), 1), 150);
+  return Math.min(Math.max(Math.round(parsedValue),1), 500);
 }
 
 function isLocalRecordId(value) {
