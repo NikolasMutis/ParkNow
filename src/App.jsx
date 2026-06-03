@@ -136,6 +136,7 @@ const initialParkingForm = {
   tariffNotice: '',
   imagePreview: null, 
   imageUrl:'',
+  imageFile: null,
 };
 
 const initialRequests = [];
@@ -422,7 +423,7 @@ function App() {
   }
 
   async function handleSaveParkingLot() {
-    const { name, address, phone, capacity, parkingCategory, opening, closing, imageUrl, imagePreview } = parkingForm;
+    const { name, address, phone, capacity, parkingCategory, opening, closing, imageUrl, imagePreview, imageFile } = parkingForm;
     if (!name || !address || !phone || !capacity || !parkingCategory || !opening || !closing) {
       window.alert('Por favor completa todos los campos obligatorios antes de guardar.');
       return;
@@ -793,7 +794,7 @@ function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
 
         <aside className="detail-sidebar">
           <InfoCard icon={<LayoutDashboard size={18} />} title="Tarifas actuales">
-            <VisualParkingRates />
+            <VisualParkingRates parkingLot={parkingLot} />
           </InfoCard>
 
           <InfoCard icon={<Clock3 size={18} />} title="Horarios">
@@ -855,7 +856,8 @@ function InfoCard({ children, icon, title }) {
 function TariffDetails({ carRows, motoRows }) {
   return (
     <div className="tariff-details">
-      <VisualParkingRates />
+      <TariffGroup rows={carRows} title="Tarifa Carros" />
+      <TariffGroup rows={motoRows} title="Tarifa Motos" />
     </div>
   );
 }
@@ -885,47 +887,31 @@ function TariffGroup({ rows, title }) {
   );
 }
 
-function VisualParkingRates() {
+function VisualParkingRates({ parkingLot }) {
+  const carRows = getVehicleRateRows(parkingLot, 'car').map((rate) => [rate.label, rate.value]);
+  const motoRows = getVehicleRateRows(parkingLot, 'moto').map((rate) => [rate.label, rate.value]);
+
   return (
     <div className="visual-parking-rates">
       <VisualTariffSection
         title="Tarifa Carros"
-        rows={[
-          // TODO: Conectar tarifa_carro_hora_inicial
-          ['Hora Inicial', '$ ----'],
-          // TODO: Conectar tarifa_carro_hora_adicional
-          ['Hora Adicional', '$ ----'],
-          // TODO: Conectar tarifa_carro_24_horas
-          ['24 Horas', '$ ----'],
-        ]}
+        rows={carRows.length > 0 ? carRows : [['Tarifa', 'Pendiente']]}
       />
       <VisualTariffSection
         title="Tarifa Motos"
-        rows={[
-          // TODO: Conectar tarifa_moto_hora_inicial
-          ['Hora Inicial', '$ ----'],
-          // TODO: Conectar tarifa_moto_hora_adicional
-          ['Hora Adicional', '$ ----'],
-          // TODO: Conectar tarifa_moto_24_horas
-          ['24 Horas', '$ ----'],
-        ]}
+        rows={motoRows.length > 0 ? motoRows : [['Tarifa', 'Pendiente']]}
       />
     </div>
   );
 }
 
-function VisualTariffsSchedule() {
+function VisualTariffsSchedule({ parkingLot }) {
   return (
     <div className="visual-tariff-schedule">
-      <VisualParkingRates />
+      <VisualParkingRates parkingLot={parkingLot} />
       <VisualTariffSection
         title="Horario"
-        rows={[
-          // TODO: Conectar hora_apertura
-          ['Apertura', '--:--'],
-          // TODO: Conectar hora_cierre
-          ['Cierre', '--:--'],
-        ]}
+        rows={getScheduleRows(parkingLot)}
       />
     </div>
   );
@@ -1003,7 +989,7 @@ function ParkingManagementPage({
         <div className="parking-info-grid">
           <article className="parking-info-grid__wide">
             <h2>Tarifas Actuales</h2>
-            <VisualTariffsSchedule />
+            <VisualTariffsSchedule parkingLot={form} />
           </article>
         </div>
       </section>
@@ -1375,7 +1361,7 @@ function SuperAdminPage({
               <KeyValue label="Ubicación exacta" value={detailRequest.address} />
             </DetailGroup>
             <DetailGroup icon={<Car size={17} />} title="Tarifas actuales">
-              <VisualParkingRates />
+              <VisualTariffsSchedule parkingLot={detailRequest} />
             </DetailGroup>
             <div className="detail-actions">
               <button className="approve-button" type="button" onClick={() => resolveRequest('aprobado')}>
@@ -1731,6 +1717,8 @@ function getParkingSchedule(parkingLot) {
 }
 
 function getVehicleRateRows(parkingLot, vehicleType) {
+  if (!parkingLot) return [];
+
   const isCar = vehicleType === 'car';
   const rows = [
     {
@@ -1752,6 +1740,23 @@ function getVehicleRateRows(parkingLot, vehicleType) {
     .filter((row) => !row.hidden)
     .map((row) => ({ label: row.label, value: formatDisplayMoney(row.value) }))
     .filter((row) => row.value);
+}
+
+function getScheduleRows(parkingLot) {
+  if (!parkingLot) return [['Horario', 'Pendiente']];
+
+  if (parkingLot.opening || parkingLot.closing) {
+    return [
+      ['Apertura', parkingLot.opening || 'Pendiente'],
+      ['Cierre', parkingLot.closing || 'Pendiente'],
+    ];
+  }
+
+  if (parkingLot.schedule && parkingLot.schedule !== 'Horario pendiente') {
+    return [['Horario', parkingLot.schedule]];
+  }
+
+  return [['Horario', 'Pendiente']];
 }
 
 function isTariffField(field) {
