@@ -744,6 +744,106 @@ button:disabled {
   text-transform: none;
 }
 
+.tariff-details {
+  display: grid;
+  gap: 14px;
+}
+
+.tariff-detail-group {
+  display: grid;
+  gap: 9px;
+}
+
+.tariff-detail-group h3 {
+  margin: 0;
+  color: #346f51;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tariff-detail-group dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.tariff-detail-group dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  border: 1px solid #dce6e1;
+  border-radius: 8px;
+  background: #f7faf9;
+  padding: 10px 12px;
+}
+
+.tariff-detail-group dt {
+  color: #59616a;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.tariff-detail-group dd {
+  margin: 0;
+  color: #20242b;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.tariff-detail-group p {
+  margin: 0;
+  color: #65717a;
+  font-size: 12px;
+}
+
+.visual-parking-rates,
+.visual-tariff-schedule {
+  display: grid;
+  gap: 14px;
+}
+
+.visual-tariff-section {
+  display: grid;
+  gap: 9px;
+}
+
+.visual-tariff-section h3 {
+  margin: 0;
+  color: #346f51;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.visual-tariff-section dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.visual-tariff-section dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  border: 1px solid #dce6e1;
+  border-radius: 8px;
+  background: #f7faf9;
+  padding: 10px 12px;
+}
+
+.visual-tariff-section dt {
+  color: #59616a;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.visual-tariff-section dd {
+  margin: 0;
+  color: #20242b;
+  font-size: 12px;
+  font-weight: 850;
+}
+
 .schedule-row {
   display: flex;
   align-items: center;
@@ -944,6 +1044,10 @@ button:disabled {
   padding: 24px;
 }
 
+.parking-info-grid__wide {
+  grid-column: 1 / -1;
+}
+
 .parking-info-grid h2 {
   margin: 0 0 18px;
   color: #23313a;
@@ -973,6 +1077,17 @@ button:disabled {
   font-weight: 800;
 }
 
+.parking-info-grid .tariff-detail-group dl {
+  gap: 8px;
+}
+
+.parking-info-grid .tariff-detail-group dl div {
+  border: 1px solid #dce6e1;
+  border-radius: 8px;
+  background: #f7faf9;
+  padding: 10px 12px;
+}
+
 .parking-edit-form {
   display: grid;
   width: min(100%, 680px);
@@ -985,7 +1100,8 @@ button:disabled {
   display: grid;
   gap: 15px;
   margin: 0;
-  padding: 25px;
+  align-content: start;
+  padding: 22px 25px 25px;
   border: 0;
 }
 
@@ -997,10 +1113,25 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 0;
   color: #2d5548;
   font-size: 14px;
   font-weight: 800;
+  line-height: 1.25;
+}
+
+.form-block legend svg {
+  flex: 0 0 auto;
+}
+
+.form-block--rates legend,
+.form-block--schedule legend {
+  position: relative;
+  top: 4px;
+  justify-content: center;
+  margin-bottom: 18px;
 }
 
 .form-two {
@@ -1032,9 +1163,108 @@ button:disabled {
   outline: 0;
 }
 
-.text-field input:focus {
+.text-field select {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #cfdadd;
+  border-radius: 4px;
+  background: #fbfdfd;
+  color: #20242b;
+  padding: 0 12px;
+  outline: 0;
+}
+
+.text-field input:focus,
+.text-field select:focus {
   border-color: #346f51;
   box-shadow: 0 0 0 3px rgba(52, 111, 81, 0.12);
+}
+
+.tariff-notice {
+  margin: 0;
+  border-radius: 7px;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.tariff-notice {
+  background: #eaf4f8;
+  color: #2e4a58;
+}
+
+.rate-group {
+  display: grid;
+  gap: 10px;
+}
+
+.rate-group h3 {
+  margin: 2px 0 0;
+  color: #2d5548;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.currency-input {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 38px;
+  border: 1px solid #cfdadd;
+  border-radius: 4px;
+  background: #fbfdfd;
+}
+
+.currency-input:focus-within {
+  border-color: #346f51;
+  box-shadow: 0 0 0 3px rgba(52, 111, 81, 0.12);
+}
+
+.currency-input span {
+  padding-left: 12px;
+  color: #346f51;
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.currency-input input {
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  padding-left: 7px;
+  box-shadow: none;
+}
+
+.currency-input input:focus {
+  box-shadow: none;
+}
+
+.legal-rate-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  border-radius: 8px;
+  background: #eaf4f8;
+  color: #2e4a58;
+  padding: 14px;
+}
+
+.legal-rate-card p {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.time-field {
+  gap: 4px;
+}
+
+.time-field input {
+  min-height: 32px;
+  padding: 0 10px;
 }
 
 .location-picker {
