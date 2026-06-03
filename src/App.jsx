@@ -672,6 +672,28 @@ function HomePage({
   onRegisterParking,
   onSelectLot,
 }) {
+  const [searchMessage, setSearchMessage] = useState('');
+
+  function handleSearch() {
+    if (!query.trim()) {
+      setSearchMessage('Ingresa el nombre, dirección o zona del parqueadero antes de buscar.');
+      return;
+    }
+
+    if (filteredLots.length === 0) {
+      setSearchMessage('No encontramos ese parqueadero registrado en la plataforma.');
+      return;
+    }
+
+    setSearchMessage('');
+    onSelectLot(filteredLots[0].id);
+  }
+
+  function handleQueryChange(value) {
+    setSearchMessage('');
+    onQueryChange(value);
+  }
+
   return (
     <main className="home-page">
       <section className="home-map-section" aria-label="Mapa principal de parqueaderos">
@@ -682,17 +704,22 @@ function HomePage({
               id="home-search"
               type="search"
               value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
+              onChange={(event) => handleQueryChange(event.target.value)}
               placeholder="Buscar parqueaderos por ubicación..."
             />
           </label>
-          <button className="small-primary" type="button" onClick={() => filteredLots[0] && onSelectLot(filteredLots[0].id)}>
+          <button className="small-primary" type="button" onClick={handleSearch}>
             Buscar
           </button>
           <button className="small-primary register-button" type="button" onClick={onRegisterParking}>
             {isLoggedIn ? 'Mi parqueadero' : 'Registrar mi parqueadero'}
           </button>
         </div>
+        {searchMessage && (
+          <p className="home-search-message" role="status">
+            {searchMessage}
+          </p>
+        )}
 
         <ParkingMap parkingLots={filteredLots} onSelectLot={onSelectLot} height={430} />
       </section>

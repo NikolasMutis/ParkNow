@@ -172,6 +172,13 @@ button:disabled {
   color: #77838d;
 }
 
+.home-search-message {
+  margin: -2px 28px 10px;
+  color: #b53131;
+  font-size: 12px;
+  font-weight: 750;
+}
+
 .small-primary,
 .direction-button,
 .save-button,
