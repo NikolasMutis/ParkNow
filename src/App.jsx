@@ -25,12 +25,12 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import BrandLogo from './components/BrandLogo.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
+import ParkingLocationPicker from './components/ParkingLocationPicker.jsx';
 import parkingDetailPhoto from './assets/parqueadero.jpg';
 import strategicParkingPhoto from '../Diseño/Parqueaderos/parqueadero 1.png';
 import { mockParkingLots } from './data/mockParkingLots.js';
 import PriceSelector from './components/PriceSelector.jsx';
 import ParkingMap from './components/ParkingMap.jsx';
-import LocationPicker from './components/LocationPicker.jsx';
 import {
   deleteParkingLot,
   getAdminParkingRequests,
@@ -237,11 +237,12 @@ function App() {
     }
 
     if (authRedirect === 'parking-registration') {
-      setAdminMode('register');
-      setView('parking');
       setAuthRedirect(null);
+      await loadAdminParkingData(true);
       return;
     }
+
+    await loadAdminParkingData(true);
 
     await loadAdminParkingData(true);
     setAuthRedirect(null);
@@ -303,10 +304,22 @@ function App() {
     setParkingForm((currentForm) => ({ ...currentForm, [field]: value }));
   }
 
+  function updateParkingLocation(latitude, longitude) {
+    setParkingForm((currentForm) => ({
+      ...currentForm,
+      latitude,
+      longitude,
+    }));
+  }
+
   async function handleSaveParkingLot() {
-    const { name, address, phone, capacity, motoRate, carRate, opening, closing, imageFile } = parkingForm;
+    const { name, address, phone, capacity, motoRate, carRate, opening, closing, imageFile, imageUrl, imagePreview } = parkingForm;
     if (!name || !address || !phone || !capacity || !motoRate || !carRate || !opening || !closing) {
       window.alert('Por favor completa todos los campos obligatorios antes de guardar.');
+      return;
+    }
+    if (!imageUrl && !imagePreview && !imageFile) {
+      window.alert('Por favor agrega una foto del parqueadero antes de guardar.');
       return;
     }
 
@@ -434,6 +447,7 @@ function App() {
       {view === 'home' && (
         <HomePage
           filteredLots={filteredLots}
+          isLoggedIn={Boolean(currentProfile)}
           query={query}
           onQueryChange={setQuery}
           onRegisterParking={handleRegisterParkingAccess}
@@ -462,6 +476,7 @@ function App() {
           onEdit={() => setAdminMode('edit')}
           onCancel={() => setAdminMode('overview')}
           onFormChange={updateParkingForm}
+          onLocationChange={updateParkingLocation}
           onSave={handleSaveParkingLot}
           onSelectSlot={setSelectedSlot}
           onUpdateSlotStatus={updateSlotStatus}
@@ -536,6 +551,7 @@ function SiteHeader({ currentView, isLoggedIn, onNavigate, onShowAuth, onSignOut
 
 function HomePage({
   filteredLots,
+  isLoggedIn,
   query,
   onQueryChange,
   onRegisterParking,
@@ -559,7 +575,7 @@ function HomePage({
             Buscar
           </button>
           <button className="small-primary register-button" type="button" onClick={onRegisterParking}>
-            Registrar mi parqueadero
+            {isLoggedIn ? 'Mi parqueadero' : 'Registrar mi parqueadero'}
           </button>
         </div>
 
@@ -592,7 +608,7 @@ function HomePage({
         <ActionPanel tone="blue" icon={<LayoutDashboard size={28} />} title="¿Eres dueño de uno?">
           <p>Aumenta tu rentabilidad gestionando tus cupos a través de nuestra plataforma.</p>
           <button type="button" onClick={onRegisterParking}>
-            Registra tu parqueadero
+            {isLoggedIn ? 'Mi parqueadero' : 'Registra tu parqueadero'}
           </button>
         </ActionPanel>
       </section>
@@ -736,6 +752,7 @@ function ParkingManagementPage({
   onCancel,
   onEdit,
   onFormChange,
+  onLocationChange,
   onGoHome,
   onSave,
   onSelectSlot,
@@ -749,6 +766,7 @@ function ParkingManagementPage({
         mode={mode}
         onCancel={mode === 'register' ? onGoHome : onCancel}
         onFormChange={onFormChange}
+        onLocationChange={onLocationChange}
         onSave={onSave}
       />
     );
@@ -807,7 +825,7 @@ function ParkingManagementPage({
   );
 }
 
-function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
+function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onSave }) {
   return (
     <main className="parking-form-page">
       <section className="form-title-row">
@@ -824,23 +842,24 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
         <fieldset className="form-block form-block--wide">
           <legend><Info size={17} aria-hidden="true" />Información general</legend>
           <div className="form-two">
-            <TextField label="Nombre del parqueadero" value={form.name} onChange={(value) => onFormChange('name', value)} />
+            <TextField label="Nombre del parqueadero" value={form.name} maxLength={100} onChange={(value) => onFormChange('name', value)} />
             <TextField label="Capacidad total (puestos)" type="number" value={form.capacity} onChange={(value) => onFormChange('capacity', value)} />
           </div>
-          <TextField label="Ubicación" value={form.address} onChange={(value) => onFormChange('address', value)} />
-          <TextField label="Teléfono" value={form.phone} onChange={(value) => onFormChange('phone', value)} />
-          <LocationPicker
-            latitude={form.latitude}
-            longitude={form.longitude}
-            onLocationSelect={(lat, lng) => {
-              onFormChange('latitude', lat);
-              onFormChange('longitude', lng);
+          <TextField label="Dirección" value={form.address} maxLength={150} onChange={(value) => onFormChange('address', value)} />
+          <TextField
+            label="Teléfono"
+            value={form.phone}
+            maxLength={10}
+            onChange={(value) => {
+              const onlyNumbers = value.replace(/\D/g, '');
+              onFormChange('phone', onlyNumbers);
             }}
           />
-          <div className="coord-display">
-            <span>Lat: {form.latitude || '—'}</span>
-            <span>Lng: {form.longitude || '—'}</span>
-          </div>
+          <ParkingLocationPicker
+            latitude={form.latitude}
+            longitude={form.longitude}
+            onChange={onLocationChange}
+          />
         </fieldset>
 
         <fieldset className="form-block">
@@ -874,34 +893,45 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
             />
             <div
               className="parking-photo"
-              style={form.imagePreview ? {
+              style={form.imageUrl ? {
+                backgroundImage: `url(${form.imageUrl})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              } : form.imagePreview ? {
                 backgroundImage: `url(${form.imagePreview})`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
               } : {}}
             />
-            {(form.imagePreview || form.imageUrl) && (
+            <div className="image-upload-actions">
               <button
                 type="button"
-                className="clear-image-button"
-                onClick={() => {
-                  document.getElementById('parking-image-input').value = '';
-                  onFormChange('imagePreview', null);
-                  onFormChange('imageFile', null);
-                  onFormChange('imageUrl', '');
-                }}
+                onClick={() => document.getElementById('parking-image-input').click()}
               >
-                <Trash2 size={14} aria-hidden="true" />
-                Eliminar
+                <Edit3 size={14} aria-hidden="true" />
+                Subir desde PC
               </button>
+              {(form.imagePreview || form.imageUrl) && (
+                <button
+                  type="button"
+                  className="clear-image-button"
+                  onClick={() => {
+                    document.getElementById('parking-image-input').value = '';
+                    onFormChange('imagePreview', null);
+                    onFormChange('imageFile', null);
+                    onFormChange('imageUrl', '');
+                  }}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  Eliminar
+                </button>
+              )}
+            </div>
+            {(form.imagePreview || form.imageUrl) && (
+              <small className="image-source-label">
+                {form.imageFile ? 'Imagen desde PC (se subirá al guardar)' : form.imagePreview ? 'Imagen desde PC (previsualización local)' : 'Imagen desde URL'}
+              </small>
             )}
-            <button
-              type="button"
-              onClick={() => document.getElementById('parking-image-input').click()}
-            >
-              <Edit3 size={14} aria-hidden="true" />
-              {form.imagePreview ? 'Cambiar' : 'Añadir'}
-            </button>
           </div>
           <div className="image-url-input">
             <TextField
@@ -930,11 +960,11 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onSave }) {
   );
 }
 
-function TextField({ label, onChange, placeholder = '',  type = 'text', value }) {
+function TextField({ label, onChange, maxLength, placeholder = '', type = 'text', value }) {
   return (
     <label className="text-field">
       <span>{label}</span>
-      <input type={type} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <input type={type} value={value} placeholder={placeholder} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }
@@ -1049,7 +1079,7 @@ function SuperAdminPage({
             </DetailGroup>
             <DetailGroup icon={<MapPin size={17} />} title="Datos del sitio">
               <KeyValue label="Capacidad" value={detailRequest.capacity} />
-              <KeyValue label="Ubicación exacta" value={`${detailRequest.address}, Gran Plaza Ipiales`} />
+              <KeyValue label="Ubicación exacta" value={detailRequest.address} />
             </DetailGroup>
             <div className="detail-actions">
               <button className="approve-button" type="button" onClick={() => resolveRequest('aprobado')}>
@@ -1470,7 +1500,7 @@ function getSlotStats(slots) {
 function clampCapacity(value) {
   const parsedValue = Number(value);
   if (!Number.isFinite(parsedValue)) return 1;
-  return Math.min(Math.max(Math.round(parsedValue), 1), 150);
+  return Math.min(Math.max(Math.round(parsedValue),1), 500);
 }
 
 function isLocalRecordId(value) {
