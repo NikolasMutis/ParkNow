@@ -29,6 +29,8 @@ import ParkingLocationPicker from './components/ParkingLocationPicker.jsx';
 import parkingDetailPhoto from './assets/parqueadero.jpg';
 import strategicParkingPhoto from '../Diseño/Parqueaderos/parqueadero 1.png';
 import { mockParkingLots } from './data/mockParkingLots.js';
+import PriceSelector from './components/PriceSelector.jsx';
+import ParkingMap from './components/ParkingMap.jsx';
 import {
   deleteParkingLot,
   getAdminParkingRequests,
@@ -40,11 +42,11 @@ import {
   signOutCurrentUser,
   updateParkingApprovalStatus,
   updateParkingSpaceStatus,
+  uploadParkingImage,
   upsertParkingLot,
 } from './services/parkingService.js';
 import { getStatusMeta, normalizeParkingLot } from './utils/availability.js';
 
-const googleMapsEmbedUrl = 'https://www.google.com/maps?q=parqueaderos+ipiales&ll=0.8249838,-77.6379561&z=16&hl=es-ES&output=embed';
 const REQUESTS_PER_PAGE = 3;
 const USERS_PER_PAGE = 3;
 const requestStatusOrder = {
@@ -52,15 +54,6 @@ const requestStatusOrder = {
   rechazado: 1,
   aprobado: 2,
 };
-
-const mapPositions = [
-  { x: 38, y: 53 },
-  { x: 49, y: 47 },
-  { x: 62, y: 55 },
-  { x: 42, y: 42 },
-  { x: 55, y: 61 },
-  { x: 31, y: 61 },
-];
 
 const initialSlots = createSlots(15, new Set([8]));
 
@@ -75,8 +68,9 @@ const initialParkingForm = {
   carRate: '',
   opening: '',
   closing: '',
-  imagePreview: null, 
-  imageUrl:'',
+  imagePreview: null,
+  imageUrl: '',
+  imageFile: null,
 };
 
 const initialRequests = [];
@@ -319,21 +313,30 @@ function App() {
   }
 
   async function handleSaveParkingLot() {
-    const { name, address, phone, capacity, motoRate, carRate, opening, closing, imageUrl, imagePreview } = parkingForm;
+    const { name, address, phone, capacity, motoRate, carRate, opening, closing, imageFile, imageUrl, imagePreview } = parkingForm;
     if (!name || !address || !phone || !capacity || !motoRate || !carRate || !opening || !closing) {
       window.alert('Por favor completa todos los campos obligatorios antes de guardar.');
       return;
     }
-    if (!imageUrl && !imagePreview) {
+    if (!imageUrl && !imagePreview && !imageFile) {
       window.alert('Por favor agrega una foto del parqueadero antes de guardar.');
       return;
     }
 
     try {
-      const savedParkingLot = await upsertParkingLot({
-        ...parkingForm,
+      const { imageFile: _, imagePreview: __, ...cleanForm } = parkingForm;
+      const basePayload = {
+        ...cleanForm,
         availableSpaces: getSlotStats(slots).available,
-      });
+      };
+      let savedParkingLot = await upsertParkingLot(basePayload);
+
+      if (imageFile) {
+        const uploadFolderId = savedParkingLot.id || parkingForm.id;
+        const publicUrl = await uploadParkingImage(imageFile, uploadFolderId);
+        savedParkingLot = await upsertParkingLot({ ...basePayload, id: uploadFolderId, imageUrl: publicUrl });
+      }
+
       const normalizedLot = normalizeParkingLot(savedParkingLot);
       const nextSlots = await getParkingSpaces(normalizedLot.id);
 
@@ -576,7 +579,7 @@ function HomePage({
           </button>
         </div>
 
-        <GoogleMapsEmbed />
+        <ParkingMap parkingLots={filteredLots} onSelectLot={onSelectLot} height={430} />
       </section>
 
       <section className="why-section" aria-labelledby="why-title">
@@ -610,21 +613,6 @@ function HomePage({
         </ActionPanel>
       </section>
     </main>
-  );
-}
-
-function GoogleMapsEmbed() {
-  return (
-    <div className="google-map-embed" aria-label="Mapa de Google Maps con parqueaderos en Ipiales">
-      <iframe
-        className="google-map-frame"
-        src={googleMapsEmbedUrl}
-        title="Parqueaderos en Ipiales"
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-        allowFullScreen
-      />
-    </div>
   );
 }
 
@@ -707,7 +695,15 @@ function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
           </InfoCard>
 
           <div className="parking-photo-card">
-            <img className="parking-photo strategic-parking-photo" src={strategicParkingPhoto} alt="Parqueadero en ubicación estratégica" />
+            <img
+              className="parking-photo strategic-parking-photo"
+              src={getParkingImageSrc(parkingLot, strategicParkingPhoto)}
+              alt={`Imagen de ${parkingLot.name}`}
+              onError={(event) => {
+                event.currentTarget.onerror = null;
+                event.currentTarget.src = strategicParkingPhoto;
+              }}
+            />
             <span>
               <MapPin size={16} aria-hidden="true" />
               Ubicación Estratégica
@@ -868,14 +864,14 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
 
         <fieldset className="form-block">
           <legend><Car size={17} aria-hidden="true" />Tarifas</legend>
-          <TextField label="Tarifa moto (hora)" value={form.motoRate} onChange={(value) => onFormChange('motoRate', value)} />
-          <TextField label="Tarifa carro (hora)" value={form.carRate} onChange={(value) => onFormChange('carRate', value)} />
+          <PriceSelector label="Tarifa moto (hora)" type="moto" value={form.motoRate} onChange={(value) => onFormChange('motoRate', value)} />
+          <PriceSelector label="Tarifa carro (hora)" type="carro" value={form.carRate} onChange={(value) => onFormChange('carRate', value)} />
         </fieldset>
 
         <fieldset className="form-block">
           <legend><Clock3 size={17} aria-hidden="true" />Horario</legend>
-          <TextField label="Hora de apertura" value={form.opening} onChange={(value) => onFormChange('opening', value)} />
-          <TextField label="Hora de cierre" value={form.closing} onChange={(value) => onFormChange('closing', value)} />
+          <TextField label="Hora de apertura" type="time" value={form.opening} onChange={(value) => onFormChange('opening', value)} />
+          <TextField label="Hora de cierre" type="time" value={form.closing} onChange={(value) => onFormChange('closing', value)} />
         </fieldset>
 
         <fieldset className="form-block form-block--wide">
@@ -891,8 +887,8 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
                 if (!file) return;
                 const previewUrl = URL.createObjectURL(file);
                 onFormChange('imagePreview', previewUrl);
-                onFormChange('imageUrl', null);
-                // TODO: cuando haya base de datos, aquí se sube el archivo a Supabase Storage
+                onFormChange('imageFile', file);
+                onFormChange('imageUrl', '');
               }}
             />
             <div
@@ -915,24 +911,43 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
                 <Edit3 size={14} aria-hidden="true" />
                 Subir desde PC
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const url = window.prompt('Pega la URL de la imagen:');
-                  if (!url) return;
-                  onFormChange('imageUrl', url.trim());
-                  onFormChange('imagePreview', null);
-                }}
-              >
-                <ImagePlus size={14} aria-hidden="true" />
-                Pegar URL
-              </button>
+              {(form.imagePreview || form.imageUrl) && (
+                <button
+                  type="button"
+                  className="clear-image-button"
+                  onClick={() => {
+                    document.getElementById('parking-image-input').value = '';
+                    onFormChange('imagePreview', null);
+                    onFormChange('imageFile', null);
+                    onFormChange('imageUrl', '');
+                  }}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  Eliminar
+                </button>
+              )}
             </div>
             {(form.imagePreview || form.imageUrl) && (
               <small className="image-source-label">
-                {form.imagePreview ? '📁 Imagen desde PC (previsualización local)' : '🔗 Imagen desde URL'}
+                {form.imageFile ? 'Imagen desde PC (se subirá al guardar)' : form.imagePreview ? 'Imagen desde PC (previsualización local)' : 'Imagen desde URL'}
               </small>
             )}
+          </div>
+          <div className="image-url-input">
+            <TextField
+              label="O pega una URL externa"
+              placeholder="https://ejemplo.com/imagen.jpg"
+              type="url"
+              value={form.imageUrl}
+              onChange={(value) => {
+                onFormChange('imageUrl', value);
+                if (value) {
+                  onFormChange('imagePreview', value);
+                  onFormChange('imageFile', null);
+                  document.getElementById('parking-image-input').value = '';
+                }
+              }}
+            />
           </div>
         </fieldset>
 
@@ -1048,11 +1063,15 @@ function SuperAdminPage({
             </button>
           </div>
           <div className="detail-card">
-            {detailRequest.imageUrl ? (
-              <img className="detail-photo" src={detailRequest.imageUrl} alt="Foto del parqueadero" />
-            ) : (
-              <img className="detail-photo" src={parkingDetailPhoto} alt="Parqueadero" />
-            )}
+            <img
+              className="detail-photo"
+              src={getParkingImageSrc(detailRequest, parkingDetailPhoto)}
+              alt={`Imagen de ${detailRequest.name}`}
+              onError={(event) => {
+                event.currentTarget.onerror = null;
+                event.currentTarget.src = parkingDetailPhoto;
+              }}
+            />
             <DetailGroup icon={<UserRound size={17} />} title="Información del dueño">
               <KeyValue label="Nombre" value={detailRequest.owner} />
               <KeyValue label="Teléfono" value={detailRequest.phone} />
@@ -1318,40 +1337,8 @@ function RouteMapModal({ onClose, parkingLots, selectedLot }) {
         <button className="map-close" type="button" onClick={onClose} aria-label="Cerrar">
           <X size={22} aria-hidden="true" />
         </button>
-        <InteractiveMap lots={parkingLots} selectedLot={selectedLot} muted variant="modal" onSelectLot={() => {}} />
-        <div className="map-zoom"><button type="button">+</button><button type="button">-</button></div>
+        <ParkingMap parkingLots={parkingLots} selectedLotId={selectedLot?.id} height="100%" />
       </section>
-    </div>
-  );
-}
-
-function InteractiveMap({ lots, muted = false, onSelectLot, selectedLot, variant }) {
-  return (
-    <div className={`interactive-map interactive-map--${variant} ${muted ? 'interactive-map--muted' : ''}`}>
-      <span className="map-road map-road--a" />
-      <span className="map-road map-road--b" />
-      <span className="map-road map-road--c" />
-      <span className="map-zone map-zone--center">Ipiales</span>
-      <span className="map-zone map-zone--north">BR. Obrero</span>
-      <span className="map-zone map-zone--east">BR. Centenario</span>
-      {lots.map((lot, index) => {
-        const meta = getStatusMeta(lot.status);
-        const position = mapPositions[index % mapPositions.length];
-
-        return (
-          <button
-            className={`map-pin map-pin--${lot.status} ${selectedLot?.id === lot.id ? 'active' : ''}`}
-            key={lot.id}
-            style={{ '--pin-color': meta.color, '--pin-x': `${position.x}%`, '--pin-y': `${position.y}%` }}
-            type="button"
-            onClick={() => onSelectLot?.(lot.id)}
-            title={`${lot.name}: ${meta.label}`}
-          >
-            <MapPin size={variant === 'home' ? 25 : 20} aria-hidden="true" />
-            <span>{lot.availableSpaces}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -1425,8 +1412,9 @@ function toParkingForm(parkingLot) {
     rates: parkingLot.rates ?? '',
     approvalStatus: parkingLot.approvalStatus ?? 'pendiente',
     isActive: parkingLot.isActive ?? true,
-    imageUrl: parkingLot.imageUrl ?? '',        
-    imagePreview: null,   
+    imageUrl: parkingLot.imageUrl ?? '',
+    imageFile: null,
+    imagePreview: parkingLot.imageUrl || null,
   };
 }
 
@@ -1446,6 +1434,11 @@ function getParkingSchedule(parkingLot) {
   }
 
   return parkingLot.schedule ?? '7:00 AM - 10:00 PM';
+}
+
+function getParkingImageSrc(parkingLot, fallbackImage) {
+  const imageUrl = parkingLot?.imageUrl?.trim();
+  return imageUrl || fallbackImage;
 }
 
 function getApprovalLabel(status) {
