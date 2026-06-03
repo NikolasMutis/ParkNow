@@ -53,6 +53,55 @@ const requestStatusOrder = {
   aprobado: 2,
 };
 
+const parkingCategoryRates = {
+  A: {
+    label: 'Categoría A',
+    tooltip: 'Estructura especializada. Ejemplo: sótanos y edificios.',
+    rates: {
+      carInitialRate: { defaultValue: 4000, min: 1000, max: 4000 },
+      carAdditionalRate: { defaultValue: 3000, min: 1000, max: 3000 },
+      carDailyRate: { defaultValue: 12000, min: 1000, max: 12000 },
+      motoInitialRate: { defaultValue: 2500, min: 1000, max: 2500 },
+      motoAdditionalRate: { defaultValue: 1500, min: 1000, max: 1500 },
+      motoDailyRate: { defaultValue: 9000, min: 1000, max: 9000 },
+    },
+  },
+  B: {
+    label: 'Categoría B',
+    tooltip: 'Predio abierto diseñado para la prestación del servicio de parqueadero.',
+    rates: {
+      carInitialRate: { defaultValue: 3500, min: 1000, max: 3500 },
+      carAdditionalRate: { defaultValue: 2500, min: 1000, max: 2500 },
+      carDailyRate: { defaultValue: 11000, min: 1000, max: 11000 },
+      motoInitialRate: { defaultValue: 2200, min: 1000, max: 2200 },
+      motoAdditionalRate: { defaultValue: 1200, min: 500, max: 1200 },
+      motoDailyRate: { defaultValue: 8000, min: 1000, max: 8000 },
+    },
+  },
+  C: {
+    label: 'Categoría C',
+    tooltip: 'Terreno sin construcción ubicado en áreas periféricas.',
+    rates: {
+      carInitialRate: { defaultValue: 2000, min: 1000, max: 2000 },
+      carDailyRate: { defaultValue: 10000, min: 1000, max: 10000 },
+      motoInitialRate: { defaultValue: 1000, min: 500, max: 1000 },
+      motoDailyRate: { defaultValue: 7000, min: 1000, max: 7000 },
+    },
+  },
+};
+
+const carRateFields = [
+  { key: 'carInitialRate', label: 'Hora Inicial' },
+  { key: 'carAdditionalRate', label: 'Hora Adicional' },
+  { key: 'carDailyRate', label: '24 Horas' },
+];
+
+const motoRateFields = [
+  { key: 'motoInitialRate', label: 'Hora Inicial' },
+  { key: 'motoAdditionalRate', label: 'Hora Adicional' },
+  { key: 'motoDailyRate', label: '24 Horas' },
+];
+
 const mapPositions = [
   { x: 38, y: 53 },
   { x: 49, y: 47 },
@@ -71,10 +120,18 @@ const initialParkingForm = {
   phone: '',
   latitude: '',
   longitude: '',
+  parkingCategory: '',
   motoRate: '',
   carRate: '',
+  carInitialRate: '',
+  carAdditionalRate: '',
+  carDailyRate: '',
+  motoInitialRate: '',
+  motoAdditionalRate: '',
+  motoDailyRate: '',
   opening: '',
   closing: '',
+  tariffNotice: '',
   imagePreview: null, 
   imageUrl:'',
 };
@@ -307,6 +364,50 @@ function App() {
       return;
     }
 
+    if (field === 'parkingCategory') {
+      const category = parkingCategoryRates[value];
+      setParkingForm((currentForm) => {
+        if (!category) return { ...currentForm, parkingCategory: value, tariffNotice: '' };
+
+        return {
+          ...currentForm,
+          parkingCategory: value,
+          carInitialRate: category.rates.carInitialRate.defaultValue,
+          carAdditionalRate: category.rates.carAdditionalRate?.defaultValue ?? '',
+          carDailyRate: category.rates.carDailyRate.defaultValue,
+          motoInitialRate: category.rates.motoInitialRate.defaultValue,
+          motoAdditionalRate: category.rates.motoAdditionalRate?.defaultValue ?? '',
+          motoDailyRate: category.rates.motoDailyRate.defaultValue,
+          carRate: category.rates.carInitialRate.defaultValue,
+          motoRate: category.rates.motoInitialRate.defaultValue,
+          tariffNotice: 'Tarifas cargadas automáticamente según la categoría seleccionada.',
+        };
+      });
+      return;
+    }
+
+    if (isTariffField(field)) {
+      setParkingForm((currentForm) => {
+        const constraints = getTariffConstraints(currentForm.parkingCategory, field);
+        const numericValue = normalizeNumericInput(value);
+        let nextValue = numericValue;
+        let tariffNotice = currentForm.tariffNotice;
+
+        if (constraints && numericValue !== '' && Number(numericValue) > constraints.max) {
+          nextValue = constraints.max;
+          tariffNotice = 'El valor excede el límite máximo permitido para esta categoría.';
+        } else if (constraints && numericValue !== '' && Number(numericValue) < constraints.min) {
+          tariffNotice = 'El valor ingresado es inferior al mínimo permitido.';
+        }
+
+        const nextForm = { ...currentForm, [field]: nextValue, tariffNotice };
+        if (field === 'carInitialRate') nextForm.carRate = nextValue;
+        if (field === 'motoInitialRate') nextForm.motoRate = nextValue;
+        return nextForm;
+      });
+      return;
+    }
+
     setParkingForm((currentForm) => ({ ...currentForm, [field]: value }));
   }
 
@@ -319,9 +420,14 @@ function App() {
   }
 
   async function handleSaveParkingLot() {
-    const { name, address, phone, capacity, motoRate, carRate, opening, closing, imageUrl, imagePreview } = parkingForm;
-    if (!name || !address || !phone || !capacity || !motoRate || !carRate || !opening || !closing) {
+    const { name, address, phone, capacity, parkingCategory, opening, closing, imageUrl, imagePreview } = parkingForm;
+    if (!name || !address || !phone || !capacity || !parkingCategory || !opening || !closing) {
       window.alert('Por favor completa todos los campos obligatorios antes de guardar.');
+      return;
+    }
+    const tariffValidation = validateTariffs(parkingForm);
+    if (tariffValidation) {
+      window.alert(tariffValidation);
       return;
     }
     if (!imageUrl && !imagePreview) {
@@ -650,7 +756,6 @@ function ActionPanel({ children, icon, title, tone }) {
 
 function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
   const occupied = parkingLot.totalSpaces - parkingLot.availableSpaces;
-  const rateRows = getParkingRateRows(parkingLot);
   const scheduleLabel = getParkingSchedule(parkingLot);
 
   return (
@@ -692,11 +797,7 @@ function AvailabilityPage({ parkingLot, slots, onOpenRouteMap }) {
 
         <aside className="detail-sidebar">
           <InfoCard icon={<LayoutDashboard size={18} />} title="Tarifas actuales">
-            <div className="rate-grid">
-              {rateRows.map((rate) => (
-                <strong key={rate.label}>{rate.label}<span>{rate.value}</span></strong>
-              ))}
-            </div>
+            <VisualParkingRates />
           </InfoCard>
 
           <InfoCard icon={<Clock3 size={18} />} title="Horarios">
@@ -744,6 +845,101 @@ function InfoCard({ children, icon, title }) {
       <h2>{icon}{title}</h2>
       {children}
     </article>
+  );
+}
+
+function TariffDetails({ carRows, motoRows }) {
+  return (
+    <div className="tariff-details">
+      <VisualParkingRates />
+    </div>
+  );
+}
+
+function TariffGroup({ rows, title }) {
+  if (rows.length === 0) {
+    return (
+      <section className="tariff-detail-group">
+        <h3>{title}</h3>
+        <p>Tarifa pendiente</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="tariff-detail-group">
+      <h3>{title}</h3>
+      <dl>
+        {rows.map((rate) => (
+          <div key={rate.label}>
+            <dt>{rate.label}</dt>
+            <dd>{rate.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function VisualParkingRates() {
+  return (
+    <div className="visual-parking-rates">
+      <VisualTariffSection
+        title="Tarifa Carros"
+        rows={[
+          // TODO: Conectar tarifa_carro_hora_inicial
+          ['Hora Inicial', '$ ----'],
+          // TODO: Conectar tarifa_carro_hora_adicional
+          ['Hora Adicional', '$ ----'],
+          // TODO: Conectar tarifa_carro_24_horas
+          ['24 Horas', '$ ----'],
+        ]}
+      />
+      <VisualTariffSection
+        title="Tarifa Motos"
+        rows={[
+          // TODO: Conectar tarifa_moto_hora_inicial
+          ['Hora Inicial', '$ ----'],
+          // TODO: Conectar tarifa_moto_hora_adicional
+          ['Hora Adicional', '$ ----'],
+          // TODO: Conectar tarifa_moto_24_horas
+          ['24 Horas', '$ ----'],
+        ]}
+      />
+    </div>
+  );
+}
+
+function VisualTariffsSchedule() {
+  return (
+    <div className="visual-tariff-schedule">
+      <VisualParkingRates />
+      <VisualTariffSection
+        title="Horario"
+        rows={[
+          // TODO: Conectar hora_apertura
+          ['Apertura', '--:--'],
+          // TODO: Conectar hora_cierre
+          ['Cierre', '--:--'],
+        ]}
+      />
+    </div>
+  );
+}
+
+function VisualTariffSection({ rows, title }) {
+  return (
+    <section className="visual-tariff-section">
+      <h3>{title}</h3>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}:</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -801,19 +997,9 @@ function ParkingManagementPage({
         </div>
 
         <div className="parking-info-grid">
-          <article>
-            <h2>Tarifas</h2>
-            <dl>
-              <div><dt>Moto</dt><dd>{form.motoRate} / hora</dd></div>
-              <div><dt>Carro</dt><dd>{form.carRate} / hora</dd></div>
-            </dl>
-          </article>
-          <article>
-            <h2>Horario</h2>
-            <dl>
-              <div><dt>Apertura</dt><dd>{form.opening}</dd></div>
-              <div><dt>Cierre</dt><dd>{form.closing}</dd></div>
-            </dl>
+          <article className="parking-info-grid__wide">
+            <h2>Tarifas Actuales</h2>
+            <VisualTariffsSchedule />
           </article>
         </div>
       </section>
@@ -866,16 +1052,48 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
           />
         </fieldset>
 
-        <fieldset className="form-block">
+        <fieldset className="form-block form-block--rates">
           <legend><Car size={17} aria-hidden="true" />Tarifas</legend>
-          <TextField label="Tarifa moto (hora)" value={form.motoRate} onChange={(value) => onFormChange('motoRate', value)} />
-          <TextField label="Tarifa carro (hora)" value={form.carRate} onChange={(value) => onFormChange('carRate', value)} />
+          <label className="text-field">
+            <span>Categoría del Parqueadero</span>
+            <select
+              value={form.parkingCategory}
+              title={parkingCategoryRates[form.parkingCategory]?.tooltip ?? 'Selecciona la categoría del parqueadero'}
+              onChange={(event) => onFormChange('parkingCategory', event.target.value)}
+            >
+              <option value="">Seleccionar categoría</option>
+              {Object.entries(parkingCategoryRates).map(([value, category]) => (
+                <option key={value} value={value} title={category.tooltip}>{category.label}</option>
+              ))}
+            </select>
+          </label>
+          {form.tariffNotice && (
+            <p className="tariff-notice">{form.tariffNotice}</p>
+          )}
+          <RateGroup
+            category={form.parkingCategory}
+            fields={carRateFields}
+            form={form}
+            title="Tarifa Carros"
+            onChange={onFormChange}
+          />
+          <RateGroup
+            category={form.parkingCategory}
+            fields={motoRateFields}
+            form={form}
+            title="Tarifa Motos"
+            onChange={onFormChange}
+          />
+          <div className="legal-rate-card">
+            <Info size={17} aria-hidden="true" />
+            <p>Las tarifas registradas deben respetar los topes máximos establecidos por la regulación vigente del Municipio de Ipiales. El sistema permite establecer valores inferiores, pero no superiores a los autorizados.</p>
+          </div>
         </fieldset>
 
-        <fieldset className="form-block">
+        <fieldset className="form-block form-block--schedule">
           <legend><Clock3 size={17} aria-hidden="true" />Horario</legend>
-          <TextField label="Hora de apertura" value={form.opening} onChange={(value) => onFormChange('opening', value)} />
-          <TextField label="Hora de cierre" value={form.closing} onChange={(value) => onFormChange('closing', value)} />
+          <TimeField label="Hora de Apertura" value={form.opening} onChange={(value) => onFormChange('opening', value)} />
+          <TimeField label="Hora de Cierre" value={form.closing} onChange={(value) => onFormChange('closing', value)} />
         </fieldset>
 
         <fieldset className="form-block form-block--wide">
@@ -950,6 +1168,65 @@ function TextField({ label, onChange, maxLength, placeholder = '', type = 'text'
     <label className="text-field">
       <span>{label}</span>
       <input type={type} value={value} placeholder={placeholder} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  );
+}
+
+function TimeField({ label, onChange, value }) {
+  return (
+    <label className="text-field time-field">
+      <span>{label}</span>
+      <input
+        type="time"
+        value={toTimeInputValue(value)}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => event.preventDefault()}
+      />
+    </label>
+  );
+}
+
+function RateGroup({ category, fields, form, onChange, title }) {
+  const visibleFields = fields.filter((field) => getTariffConstraints(category, field.key));
+
+  if (visibleFields.length === 0) return null;
+
+  return (
+    <div className="rate-group">
+      <h3>{title}</h3>
+      {visibleFields.map((field) => {
+        const constraints = getTariffConstraints(category, field.key);
+
+        return (
+          <CurrencyNumberField
+            key={field.key}
+            constraints={constraints}
+            label={field.label}
+            value={form[field.key]}
+            onChange={(value) => onChange(field.key, value)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function CurrencyNumberField({ constraints, label, onChange, value }) {
+  return (
+    <label className="text-field currency-field">
+      <span>{label}</span>
+      <div className="currency-input">
+        <span aria-hidden="true">$</span>
+        <input
+          inputMode="numeric"
+          min={constraints.min}
+          max={constraints.max}
+          step="100"
+          type="number"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
     </label>
   );
 }
@@ -1061,6 +1338,9 @@ function SuperAdminPage({
             <DetailGroup icon={<MapPin size={17} />} title="Datos del sitio">
               <KeyValue label="Capacidad" value={detailRequest.capacity} />
               <KeyValue label="Ubicación exacta" value={detailRequest.address} />
+            </DetailGroup>
+            <DetailGroup icon={<Car size={17} />} title="Tarifas actuales">
+              <VisualParkingRates />
             </DetailGroup>
             <div className="detail-actions">
               <button className="approve-button" type="button" onClick={() => resolveRequest('aprobado')}>
@@ -1417,12 +1697,20 @@ function toParkingForm(parkingLot) {
     phone: parkingLot.phone ?? '',
     latitude: parkingLot.latitude ?? '',
     longitude: parkingLot.longitude ?? '',
+    parkingCategory: parkingLot.parkingCategory ?? '',
     motoRate: parkingLot.motoRate ?? '',
     carRate: parkingLot.carRate ?? '',
+    carInitialRate: parseCurrencyNumber(parkingLot.carInitialRate ?? parkingLot.carRate) || '',
+    carAdditionalRate: parseCurrencyNumber(parkingLot.carAdditionalRate) || '',
+    carDailyRate: parseCurrencyNumber(parkingLot.carDailyRate) || '',
+    motoInitialRate: parseCurrencyNumber(parkingLot.motoInitialRate ?? parkingLot.motoRate) || '',
+    motoAdditionalRate: parseCurrencyNumber(parkingLot.motoAdditionalRate) || '',
+    motoDailyRate: parseCurrencyNumber(parkingLot.motoDailyRate) || '',
     opening: parkingLot.opening ?? '',
     closing: parkingLot.closing ?? '',
     schedule: parkingLot.schedule ?? '',
     rates: parkingLot.rates ?? '',
+    tariffNotice: '',
     approvalStatus: parkingLot.approvalStatus ?? 'pendiente',
     isActive: parkingLot.isActive ?? true,
     imageUrl: parkingLot.imageUrl ?? '',        
@@ -1430,22 +1718,106 @@ function toParkingForm(parkingLot) {
   };
 }
 
-function getParkingRateRows(parkingLot) {
-  const carRate = parkingLot.carRate ? `${parkingLot.carRate}/h` : '$5.000/h';
-  const motoRate = parkingLot.motoRate ? `${parkingLot.motoRate}/h` : '$3.000/h';
-
-  return [
-    { label: 'Carro', value: carRate },
-    { label: 'Moto', value: motoRate },
-  ];
-}
-
 function getParkingSchedule(parkingLot) {
   if (parkingLot.opening && parkingLot.closing) {
     return `${parkingLot.opening} - ${parkingLot.closing}`;
   }
 
-  return parkingLot.schedule ?? '7:00 AM - 10:00 PM';
+  return parkingLot.schedule ?? 'Horario pendiente';
+}
+
+function getVehicleRateRows(parkingLot, vehicleType) {
+  const isCar = vehicleType === 'car';
+  const rows = [
+    {
+      label: 'Hora Inicial',
+      value: isCar ? parkingLot.carInitialRate ?? parkingLot.carRate : parkingLot.motoInitialRate ?? parkingLot.motoRate,
+    },
+    {
+      label: 'Hora Adicional',
+      value: isCar ? parkingLot.carAdditionalRate : parkingLot.motoAdditionalRate,
+      hidden: parkingLot.parkingCategory === 'C',
+    },
+    {
+      label: '24 Horas',
+      value: isCar ? parkingLot.carDailyRate : parkingLot.motoDailyRate,
+    },
+  ];
+
+  return rows
+    .filter((row) => !row.hidden)
+    .map((row) => ({ label: row.label, value: formatDisplayMoney(row.value) }))
+    .filter((row) => row.value);
+}
+
+function isTariffField(field) {
+  return [...carRateFields, ...motoRateFields].some((rateField) => rateField.key === field);
+}
+
+function getTariffConstraints(category, field) {
+  return parkingCategoryRates[category]?.rates[field] ?? null;
+}
+
+function normalizeNumericInput(value) {
+  if (value === '') return '';
+
+  const parsedValue = parseCurrencyNumber(value);
+  if (!Number.isFinite(parsedValue)) return '';
+
+  return Math.max(Math.round(parsedValue), 0);
+}
+
+function parseCurrencyNumber(value) {
+  if (value === null || value === undefined || value === '') return NaN;
+
+  const normalizedValue = String(value).replace(/[^\d]/g, '');
+  if (!normalizedValue) return NaN;
+
+  return Number(normalizedValue);
+}
+
+function formatDisplayMoney(value) {
+  const numericValue = parseCurrencyNumber(value);
+  if (!Number.isFinite(numericValue)) return '';
+
+  return `$ ${new Intl.NumberFormat('es-CO', {
+    maximumFractionDigits: 0,
+  }).format(numericValue)}`;
+}
+
+function validateTariffs(form) {
+  const category = parkingCategoryRates[form.parkingCategory];
+  if (!category) return 'Por favor selecciona la categoría del parqueadero.';
+
+  for (const [field, constraints] of Object.entries(category.rates)) {
+    const value = parseCurrencyNumber(form[field]);
+
+    if (!Number.isFinite(value)) return 'Por favor completa todas las tarifas obligatorias antes de guardar.';
+    if (value > constraints.max) return 'El valor excede el límite máximo permitido para esta categoría.';
+    if (value < constraints.min) return 'El valor ingresado es inferior al mínimo permitido.';
+  }
+
+  return '';
+}
+
+function toTimeInputValue(value) {
+  if (!value) return '';
+
+  const normalizedValue = String(value).trim();
+  const twentyFourHourMatch = normalizedValue.match(/^([01]\d|2[0-3]):([0-5]\d)/);
+  if (twentyFourHourMatch) return `${twentyFourHourMatch[1]}:${twentyFourHourMatch[2]}`;
+
+  const twelveHourMatch = normalizedValue.match(/^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i);
+  if (!twelveHourMatch) return '';
+
+  let hours = Number(twelveHourMatch[1]);
+  const minutes = twelveHourMatch[2];
+  const period = twelveHourMatch[3].toUpperCase();
+
+  if (period === 'PM' && hours < 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+
+  return `${String(hours).padStart(2, '0')}:${minutes}`;
 }
 
 function getApprovalLabel(status) {

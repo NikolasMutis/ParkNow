@@ -316,8 +316,15 @@ function fromSupabaseParkingLot(row) {
     phone: row.telefono ?? 'Sin telefono',
     schedule: row.horario ?? 'Horario pendiente',
     rates: row.tarifas ?? 'Tarifa pendiente',
-    motoRate: formatMoneyForDisplay(row.tarifa_moto),
-    carRate: formatMoneyForDisplay(row.tarifa_carro),
+    parkingCategory: row.categoria_parqueadero ?? '',
+    motoRate: formatMoneyForDisplay(row.tarifa_moto_hora_inicial ?? row.tarifa_moto),
+    carRate: formatMoneyForDisplay(row.tarifa_carro_hora_inicial ?? row.tarifa_carro),
+    carInitialRate: formatMoneyForDisplay(row.tarifa_carro_hora_inicial ?? row.tarifa_carro),
+    carAdditionalRate: formatMoneyForDisplay(row.tarifa_carro_hora_adicional),
+    carDailyRate: formatMoneyForDisplay(row.tarifa_carro_24_horas),
+    motoInitialRate: formatMoneyForDisplay(row.tarifa_moto_hora_inicial ?? row.tarifa_moto),
+    motoAdditionalRate: formatMoneyForDisplay(row.tarifa_moto_hora_adicional),
+    motoDailyRate: formatMoneyForDisplay(row.tarifa_moto_24_horas),
     opening: formatTimeForDisplay(row.hora_apertura),
     closing: formatTimeForDisplay(row.hora_cierre),
     latitude: Number.isFinite(latitude) ? latitude : null,
@@ -355,6 +362,15 @@ function fromSupabaseParkingRequest(row) {
     parkingPhone: row.telefono,
     schedule: row.horario,
     rates: row.tarifas,
+    parkingCategory: row.categoria_parqueadero ?? '',
+    carInitialRate: formatMoneyForDisplay(row.tarifa_carro_hora_inicial),
+    carAdditionalRate: formatMoneyForDisplay(row.tarifa_carro_hora_adicional),
+    carDailyRate: formatMoneyForDisplay(row.tarifa_carro_24_horas),
+    motoInitialRate: formatMoneyForDisplay(row.tarifa_moto_hora_inicial),
+    motoAdditionalRate: formatMoneyForDisplay(row.tarifa_moto_hora_adicional),
+    motoDailyRate: formatMoneyForDisplay(row.tarifa_moto_24_horas),
+    opening: formatTimeForDisplay(row.hora_apertura),
+    closing: formatTimeForDisplay(row.hora_cierre),
     status: row.estado_aprobacion,
     date: formatDateForDisplay(row.creado_en),
     owner: row.nombre_administrador ?? 'Administrador ParkNow',
@@ -399,9 +415,16 @@ function toSupabaseParkingLot(form, ownerId) {
     zona: form.zone,
     telefono: form.phone,
     horario: form.opening || form.closing ? formatSchedule(form.opening, form.closing) : form.schedule ?? 'Horario pendiente',
-    tarifas: form.motoRate || form.carRate ? formatRates(form.motoRate, form.carRate) : form.rates ?? 'Tarifa pendiente',
-    tarifa_moto: toNullableMoney(form.motoRate),
-    tarifa_carro: toNullableMoney(form.carRate),
+    tarifas: formatRates(form),
+    categoria_parqueadero: form.parkingCategory || null,
+    tarifa_moto: toNullableMoney(form.motoInitialRate ?? form.motoRate),
+    tarifa_carro: toNullableMoney(form.carInitialRate ?? form.carRate),
+    tarifa_carro_hora_inicial: toNullableMoney(form.carInitialRate),
+    tarifa_carro_hora_adicional: toNullableMoney(form.carAdditionalRate),
+    tarifa_carro_24_horas: toNullableMoney(form.carDailyRate),
+    tarifa_moto_hora_inicial: toNullableMoney(form.motoInitialRate),
+    tarifa_moto_hora_adicional: toNullableMoney(form.motoAdditionalRate),
+    tarifa_moto_24_horas: toNullableMoney(form.motoDailyRate),
     hora_apertura: toNullableTime(form.opening),
     hora_cierre: toNullableTime(form.closing),
     latitud: toNullableNumber(form.latitude),
@@ -429,7 +452,7 @@ function toNullableNumber(value) {
 function toNullableMoney(value) {
   if (value === '' || value === null || value === undefined) return null;
 
-  const normalizedValue = String(value).replace(/[^\d.,]/g, '').replace(',', '.');
+  const normalizedValue = String(value).replace(/[^\d]/g, '');
   const parsedValue = Number(normalizedValue);
 
   return Number.isFinite(parsedValue) ? parsedValue : null;
@@ -463,10 +486,27 @@ function formatSchedule(opening, closing) {
   return 'Horario pendiente';
 }
 
-function formatRates(motoRate, carRate) {
-  if (motoRate && carRate) return `Moto ${motoRate} / Carro ${carRate}`;
-  if (motoRate) return `Moto ${motoRate}`;
-  if (carRate) return `Carro ${carRate}`;
+function formatRates(form) {
+  if (form.carInitialRate || form.motoInitialRate) {
+    const category = form.parkingCategory ? `Categoria ${form.parkingCategory}` : 'Categoria pendiente';
+    const carRates = [
+      form.carInitialRate ? `Carro hora inicial ${formatMoneyForDisplay(form.carInitialRate)}` : null,
+      form.carAdditionalRate ? `hora adicional ${formatMoneyForDisplay(form.carAdditionalRate)}` : null,
+      form.carDailyRate ? `24 horas ${formatMoneyForDisplay(form.carDailyRate)}` : null,
+    ].filter(Boolean).join(', ');
+    const motoRates = [
+      form.motoInitialRate ? `Moto hora inicial ${formatMoneyForDisplay(form.motoInitialRate)}` : null,
+      form.motoAdditionalRate ? `hora adicional ${formatMoneyForDisplay(form.motoAdditionalRate)}` : null,
+      form.motoDailyRate ? `24 horas ${formatMoneyForDisplay(form.motoDailyRate)}` : null,
+    ].filter(Boolean).join(', ');
+
+    return [category, carRates, motoRates].filter(Boolean).join(' / ');
+  }
+
+  if (form.motoRate && form.carRate) return `Moto ${form.motoRate} / Carro ${form.carRate}`;
+  if (form.motoRate) return `Moto ${form.motoRate}`;
+  if (form.carRate) return `Carro ${form.carRate}`;
+  if (form.rates) return form.rates;
   return 'Tarifa pendiente';
 }
 
