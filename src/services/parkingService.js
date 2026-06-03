@@ -238,6 +238,25 @@ export async function getRegisteredUsers() {
   return (data ?? []).map(fromSupabaseRegisteredUser);
 }
 
+export async function uploadParkingImage(file, folderId) {
+  ensureSupabase();
+
+  const fileExt = file.name.split('.').pop();
+  const fileName = `${folderId}/imagen_${Date.now()}.${fileExt}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('imagenes-parqueaderos')
+    .upload(fileName, file, { cacheControl: '3600', upsert: true });
+
+  if (uploadError) throw new Error(`No se pudo subir la imagen: ${uploadError.message}`);
+
+  const { data: urlData } = supabase.storage
+    .from('imagenes-parqueaderos')
+    .getPublicUrl(fileName);
+
+  return urlData.publicUrl;
+}
+
 export async function updateParkingAvailability(parkingLotId, availableSpaces) {
   ensureSupabase();
   if (!parkingLotId) throw new Error('Selecciona un parqueadero.');
