@@ -83,3 +83,8 @@ select
   p.hora_cierre
 from public.parqueaderos p
 join public.perfiles pe on pe.id = p.administrador_id;
+
+grant select on public.parqueaderos_publicos to anon, authenticated;
+grant select on public.solicitudes_parqueaderos_admin to authenticated;
+
+notify pgrst, 'reload schema';
