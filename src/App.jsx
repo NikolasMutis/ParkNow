@@ -22,7 +22,7 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import BrandLogo from './components/BrandLogo.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import ParkingLocationPicker from './components/ParkingLocationPicker.jsx';
@@ -49,6 +49,15 @@ import { getStatusMeta, normalizeParkingLot } from './utils/availability.js';
 
 const REQUESTS_PER_PAGE = 3;
 const USERS_PER_PAGE = 3;
+const PARKING_NAME_MAX_LENGTH = 100;
+const PARKING_ADDRESS_MAX_LENGTH = 150;
+const PARKING_MIN_TEXT_LENGTH = 3;
+const PARKING_PHONE_LENGTH = 10;
+const MAX_LENGTH_MESSAGE = 'Has alcanzado el límite máximo de caracteres.';
+const PARKING_NAME_MIN_LENGTH_MESSAGE = 'El nombre del parqueadero debe tener al menos 3 caracteres.';
+const PARKING_ADDRESS_MIN_LENGTH_MESSAGE = 'La dirección debe tener al menos 3 caracteres.';
+const PARKING_PHONE_MESSAGE = 'El número de teléfono debe tener 10 dígitos y comenzar con 3.';
+const PARKING_IMAGE_MESSAGE = 'Por favor agrega una foto del parqueadero antes de guardar.';
 const requestStatusOrder = {
   pendiente: 0,
   rechazado: 1,
@@ -434,7 +443,7 @@ function App() {
       return;
     }
     if (!imageUrl && !imagePreview) {
-      window.alert('Por favor agrega una foto del parqueadero antes de guardar.');
+      window.alert(PARKING_IMAGE_MESSAGE);
       return;
     }
 
@@ -627,18 +636,7 @@ function App() {
 }
 
 function SiteHeader({ currentView, isLoggedIn, onNavigate, onShowAuth, onSignOut }) {
-  const isParkingModule = currentView === 'parking';
-
-  const defaultNavItems = [
-    ['home', 'Inicio'],
-    ['availability', 'Disponibilidad'],
-  ];
-
-  const parkingNavItems = [
-    ['home', 'Inicio'],
-  ];
-
-  const navItems = isParkingModule ? parkingNavItems : defaultNavItems;
+  const navItems = [['home', 'Inicio']];
 
   return (
     <header className="site-header">
@@ -673,6 +671,14 @@ function HomePage({
   onSelectLot,
 }) {
   const [searchMessage, setSearchMessage] = useState('');
+  const mapSectionRef = useRef(null);
+
+  function scrollToMapSection() {
+    mapSectionRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }
 
   function handleSearch() {
     if (!query.trim()) {
@@ -696,7 +702,12 @@ function HomePage({
 
   return (
     <main className="home-page">
-      <section className="home-map-section" aria-label="Mapa principal de parqueaderos">
+      <section
+        className="home-map-section"
+        id="home-map"
+        ref={mapSectionRef}
+        aria-label="Mapa principal de parqueaderos"
+      >
         <div className="home-searchbar">
           <label className="search-field" htmlFor="home-search">
             <Search size={17} aria-hidden="true" />
@@ -743,8 +754,8 @@ function HomePage({
       <section className="audience-grid" aria-label="Accesos principales">
         <ActionPanel tone="green" icon={<Car size={28} />} title="¿Necesitas parquear?">
           <p>Explora cientos de opciones en tiempo real y reserva tu cupo hoy mismo.</p>
-          <button type="button" onClick={() => filteredLots[0] && onSelectLot(filteredLots[0].id)}>
-            Busca tu lugar ahora
+          <button type="button" onClick={scrollToMapSection}>
+            Buscar tu lugar ahora
           </button>
         </ActionPanel>
         <ActionPanel tone="blue" icon={<LayoutDashboard size={28} />} title="¿Eres dueño de uno?">
@@ -1033,6 +1044,34 @@ function ParkingManagementPage({
 }
 
 function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onSave }) {
+  const [touchedFields, setTouchedFields] = useState({});
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const formErrors = getParkingFormErrors(form);
+  const showNameFeedback = hasSubmitted || touchedFields.name || isAtMaxLength(form.name, PARKING_NAME_MAX_LENGTH);
+  const showAddressFeedback = hasSubmitted || touchedFields.address || isAtMaxLength(form.address, PARKING_ADDRESS_MAX_LENGTH);
+  const showPhoneFeedback = hasSubmitted || touchedFields.phone;
+  const nameLimitMessage = isAtMaxLength(form.name, PARKING_NAME_MAX_LENGTH) ? MAX_LENGTH_MESSAGE : '';
+  const addressLimitMessage = isAtMaxLength(form.address, PARKING_ADDRESS_MAX_LENGTH) ? MAX_LENGTH_MESSAGE : '';
+  const nameMessage = showNameFeedback ? formErrors.name || nameLimitMessage : '';
+  const addressMessage = showAddressFeedback ? formErrors.address || addressLimitMessage : '';
+  const phoneMessage = showPhoneFeedback ? formErrors.phone : '';
+  const imageMessage = hasSubmitted ? formErrors.image : '';
+
+  function markFieldAsTouched(field) {
+    setTouchedFields((currentFields) => (
+      currentFields[field] ? currentFields : { ...currentFields, [field]: true }
+    ));
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    setHasSubmitted(true);
+
+    if (formErrors.name || formErrors.address || formErrors.phone || formErrors.image) return;
+
+    onSave();
+  }
+
   return (
     <main className="parking-form-page">
       <section className="form-title-row">
@@ -1042,23 +1081,47 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
         </button>
       </section>
 
-      <form className="parking-edit-form" onSubmit={(event) => {
-        event.preventDefault();
-        onSave();
-      }}>
+      <form className="parking-edit-form" onSubmit={handleSubmit}>
         <fieldset className="form-block form-block--wide">
           <legend><Info size={17} aria-hidden="true" />Información general</legend>
           <div className="form-two">
-            <TextField label="Nombre del parqueadero" value={form.name} maxLength={100} onChange={(value) => onFormChange('name', value)} />
+            <TextField
+              label="Nombre del parqueadero"
+              value={form.name}
+              maxLength={PARKING_NAME_MAX_LENGTH}
+              message={nameMessage}
+              messageTone={formErrors.name ? 'error' : 'warning'}
+              onBlur={() => markFieldAsTouched('name')}
+              onChange={(value) => {
+                markFieldAsTouched('name');
+                onFormChange('name', value);
+              }}
+            />
             <TextField label="Capacidad total (puestos)" type="number" value={form.capacity} onChange={(value) => onFormChange('capacity', value)} />
           </div>
-          <TextField label="Dirección" value={form.address} maxLength={150} onChange={(value) => onFormChange('address', value)} />
+          <TextField
+            label="Dirección"
+            value={form.address}
+            maxLength={PARKING_ADDRESS_MAX_LENGTH}
+            message={addressMessage}
+            messageTone={formErrors.address ? 'error' : 'warning'}
+            onBlur={() => markFieldAsTouched('address')}
+            onChange={(value) => {
+              markFieldAsTouched('address');
+              onFormChange('address', value);
+            }}
+          />
           <TextField
             label="Teléfono"
             value={form.phone}
-            maxLength={10}
+            maxLength={PARKING_PHONE_LENGTH}
+            inputMode="numeric"
+            message={phoneMessage}
+            pattern="[0-9]*"
+            onBlur={() => markFieldAsTouched('phone')}
             onChange={(value) => {
-              const onlyNumbers = value.replace(/\D/g, '');
+              markFieldAsTouched('phone');
+              const onlyNumbers = value.replace(/\D/g, '').slice(0, PARKING_PHONE_LENGTH);
               onFormChange('phone', onlyNumbers);
             }}
           />
@@ -1180,6 +1243,11 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
               </small>
             )}
           </div>
+          {imageMessage && (
+            <p className="form-field-message form-field-message--error" role="alert">
+              {imageMessage}
+            </p>
+          )}
           <div className="image-url-input">
             <TextField
               label="O pega una URL externa"
@@ -1187,11 +1255,15 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
               type="url"
               value={form.imageUrl}
               onChange={(value) => {
+                const trimmedValue = value.trim();
                 onFormChange('imageUrl', value);
-                if (value) {
-                  onFormChange('imagePreview', value);
+                if (trimmedValue) {
+                  onFormChange('imagePreview', trimmedValue);
                   onFormChange('imageFile', null);
                   document.getElementById('parking-image-input').value = '';
+                } else {
+                  onFormChange('imagePreview', null);
+                  onFormChange('imageFile', null);
                 }
               }}
             />
@@ -1207,13 +1279,66 @@ function ParkingForm({ form, mode, onCancel, onFormChange, onLocationChange, onS
   );
 }
 
-function TextField({ label, onChange, maxLength, placeholder = '', type = 'text', value }) {
+function TextField({
+  inputMode,
+  label,
+  message,
+  messageTone = 'error',
+  onBlur,
+  onChange,
+  maxLength,
+  pattern,
+  placeholder = '',
+  type = 'text',
+  value,
+}) {
   return (
     <label className="text-field">
       <span>{label}</span>
-      <input type={type} value={value} placeholder={placeholder} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
+      <input
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        pattern={pattern}
+        aria-invalid={messageTone === 'error' && Boolean(message)}
+        onBlur={onBlur}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {message && (
+        <small className={`form-field-message form-field-message--${messageTone}`} role={messageTone === 'error' ? 'alert' : 'status'}>
+          {message}
+        </small>
+      )}
     </label>
   );
+}
+
+function getParkingFormErrors(form) {
+  return {
+    name: getMinimumTextError(form.name, PARKING_MIN_TEXT_LENGTH, PARKING_NAME_MIN_LENGTH_MESSAGE),
+    address: getMinimumTextError(form.address, PARKING_MIN_TEXT_LENGTH, PARKING_ADDRESS_MIN_LENGTH_MESSAGE),
+    phone: isValidParkingPhone(form.phone) ? '' : PARKING_PHONE_MESSAGE,
+    image: hasParkingImage(form) ? '' : PARKING_IMAGE_MESSAGE,
+  };
+}
+
+function getMinimumTextError(value, minLength, message) {
+  return String(value ?? '').trim().length < minLength ? message : '';
+}
+
+function isValidParkingPhone(value) {
+  return new RegExp(`^3\\d{${PARKING_PHONE_LENGTH - 1}}$`).test(String(value ?? ''));
+}
+
+function hasParkingImage(form) {
+  const imagePreview = typeof form.imagePreview === 'string' ? form.imagePreview.trim() : form.imagePreview;
+  return Boolean(form.imageFile || String(form.imageUrl ?? '').trim() || imagePreview);
+}
+
+function isAtMaxLength(value, maxLength) {
+  return String(value ?? '').length >= maxLength;
 }
 
 function TimeField({ label, onChange, value }) {
@@ -1657,7 +1782,7 @@ function SiteFooter() {
     <footer className="site-footer">
       <BrandLogo compact />
       <p>2026 ParkNow. Todos los derechos reservados</p>
-      <p>Diseño y desarrollo: RosaMaria Munoz, Damarys Revelo, Erika Pinchao, Jonathan Ordonez, Nikolas Mutis</p>
+      <p>Diseño y desarrollo: RosaMaria Muñoz, Damarys Revelo, Erika Pinchao, Jonathan Ordoñez, Nikolas Mutis</p>
       <p>Contáctanos: 3147799126</p>
     </footer>
   );

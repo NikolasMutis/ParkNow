@@ -135,6 +135,7 @@ button:disabled {
 }
 
 .home-map-section {
+  scroll-margin-top: 74px;
   background: #eef5f8;
 }
 
@@ -1119,6 +1120,7 @@ button:disabled {
 .form-block legend {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: 8px;
   width: 100%;
   margin: 0 0 14px;
@@ -1131,14 +1133,6 @@ button:disabled {
 
 .form-block legend svg {
   flex: 0 0 auto;
-}
-
-.form-block--rates legend,
-.form-block--schedule legend {
-  position: relative;
-  top: 4px;
-  justify-content: center;
-  margin-bottom: 18px;
 }
 
 .form-two {
@@ -1185,6 +1179,32 @@ button:disabled {
 .text-field select:focus {
   border-color: #346f51;
   box-shadow: 0 0 0 3px rgba(52, 111, 81, 0.12);
+}
+
+.text-field input[aria-invalid="true"] {
+  border-color: #c94343;
+  background: #fffafa;
+}
+
+.text-field input[aria-invalid="true"]:focus {
+  border-color: #c94343;
+  box-shadow: 0 0 0 3px rgba(201, 67, 67, 0.12);
+}
+
+.form-field-message {
+  display: block;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.form-field-message--error {
+  color: #b53131;
+}
+
+.form-field-message--warning {
+  color: #786311;
 }
 
 .tariff-notice {
