@@ -52,7 +52,7 @@ const modeLabels = {
 
 const superAdminCredentials = {
   users: ['admin@parknow.com', 'superadmin'],
-  password: 'Superadmin123',
+  password: import.meta.env.VITE_DEMO_SUPERADMIN_PASSWORD?.trim() || '',
 };
 
 function AuthPanel({ initialMode = 'login', onAuthSuccess, onClose, onSuperAdminLogin }) {
@@ -135,6 +135,7 @@ function AuthPanel({ initialMode = 'login', onAuthSuccess, onClose, onSuperAdmin
 
     if (!isSupabaseConfigured) {
       if (
+        superAdminCredentials.password &&
         superAdminCredentials.users.includes(enteredUser) &&
         form.password === superAdminCredentials.password
       ) {
