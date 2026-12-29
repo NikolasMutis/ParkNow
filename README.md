@@ -96,6 +96,18 @@ ParkNow/
 
 ---
 
+## Equipo y contribuciones
+
+Proyecto desarrollado de forma colaborativa en equipo:
+
+- **[@NikolasMutis](https://github.com/NikolasMutis)** — Backend y Supabase (esquema PostgreSQL, funciones/triggers PL/pgSQL, políticas RLS, autenticación, storage y migraciones), configuración de GitHub, corrección de errores y pruebas funcionales de verificación del sitio.
+- **[@Damarys-ToT](https://github.com/Damarys-ToT)** — Desarrollo Frontend.
+- **[@munozgomezrosamaria](https://github.com/munozgomezrosamaria)** — Desarrollo Frontend.
+- **[@erikapinchao123-create](https://github.com/erikapinchao123-create)** — Desarrollo Frontend.
+- **[@Jonathan249-max](https://github.com/Jonathan249-max)** — Colaborador / Desarrollo Frontend.
+
+---
+
 ## Documentación adicional
 
 - [Análisis de requisitos y alcance](./docs/analisis-requisitos.md)
